@@ -21,17 +21,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  build:
     if: github.repository == 'connectbot/termlib'
     runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 180
     permissions:
       contents: write
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      pages: read
+    outputs:
+      failures: ${{ steps.docs.outputs.failures }}
     steps:
       - name: Checkout source from main
         uses: actions/checkout@v7.0.1
@@ -84,13 +82,30 @@ jobs:
         with:
           path: ${{ runner.temp }}/docs-site
 
+      - name: Report missing documentation site
+        if: steps.docs.outputs.ready != 'true'
+        run: |
+          echo 'The documentation site is unavailable. See the build job summary and logs.'
+          exit 1
+
+  deploy:
+    # Give the Pages artifact time to become visible and allow deploy-only reruns.
+    needs: build
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
-        if: steps.docs.outputs.ready == 'true'
         id: deployment
         uses: actions/deploy-pages@v5.0.1
 
       - name: Report incomplete documentation
-        if: steps.docs.outputs.ready != 'true' || steps.docs.outputs.failures != '0'
+        if: needs.build.outputs.failures != '0'
         run: |
           echo 'Some documentation builds failed. Successful versions were saved; see the job summary and build logs.'
           exit 1
