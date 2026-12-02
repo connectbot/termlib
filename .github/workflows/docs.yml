@@ -23,7 +23,7 @@ concurrency:
 jobs:
   publish:
     if: github.repository == 'connectbot/termlib'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 180
     permissions:
       contents: write
