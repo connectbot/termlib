@@ -546,8 +546,9 @@ internal fun TerminalWithAccessibility(
     }
 
     // Keyboard handler (will be updated with selectionController after it's created)
+    val queuedTerminal = remember(terminalEmulator) { QueuedTerminal(terminalEmulator) }
     val keyboardHandler = remember(terminalEmulator) {
-        KeyboardHandler(QueuedTerminal(terminalEmulator), modifierManager)
+        KeyboardHandler(queuedTerminal, modifierManager)
     }
     SideEffect {
         keyboardHandler.onInterceptKey = currentOnInterceptKey
@@ -1467,6 +1468,9 @@ internal fun TerminalWithAccessibility(
                             var initialScrollOffset = 0f
                             var singleTouch = true
                             var pendingPageDrag = 0f
+                            var pendingRemoteScroll = 0f
+                            var remoteScroll = false
+                            var remoteMouse = false
                             val pagingCandidate = currentOnPageGesture != null &&
                                 down.position.x <= size.width / 3f &&
                                 selectionManager.mode == SelectionMode.NONE
@@ -1525,6 +1529,12 @@ internal fun TerminalWithAccessibility(
                                             } else {
                                                 GestureType.Scroll
                                             }
+                                            remoteMouse = terminalEmulator.mouseReporting
+                                            remoteScroll = screenState.scrollbackPosition == 0 &&
+                                                (remoteMouse || (screenState.snapshot.alternateScreen && terminalEmulator.alternateScroll))
+                                            if (remoteScroll && gestureType == GestureType.Scroll) {
+                                                pendingRemoteScroll = panAccumulator.y - dragAmount.y
+                                            }
                                             isUserScrolling = gestureType == GestureType.Scroll
                                             if (gestureType == GestureType.Page) {
                                                 // Include movement accumulated during touch slop and the zoom grace period.
@@ -1559,6 +1569,23 @@ internal fun TerminalWithAccessibility(
                                         }
 
                                         GestureType.Scroll -> {
+                                            if (remoteScroll) {
+                                                pendingRemoteScroll += dragAmount.y
+                                                val steps = (pendingRemoteScroll / baseCharHeight).toInt().coerceIn(-50, 50)
+                                                if (steps != 0) {
+                                                    pendingRemoteScroll -= steps * baseCharHeight
+                                                    val row = (change.position.y / baseCharHeight).toInt().coerceIn(0, screenState.snapshot.rows - 1)
+                                                    val col = (change.position.x / baseCharWidth).toInt().coerceIn(0, screenState.snapshot.cols - 1)
+                                                    if (remoteMouse) {
+                                                        queuedTerminal.dispatchScroll(row, col, steps)
+                                                    } else {
+                                                        repeat(abs(steps)) { queuedTerminal.dispatchKey(0, if (steps > 0) VTermKey.UP else VTermKey.DOWN) }
+                                                    }
+                                                }
+                                                if (event.changes.all { !it.pressed }) break
+                                                change.consume()
+                                                continue
+                                            }
                                             // Update scroll offset using total pan from the start of the gesture
                                             // to avoid stuttering from stale scrollOffset.value.
                                             val currentMaxScroll =
@@ -1645,6 +1672,7 @@ internal fun TerminalWithAccessibility(
                             // 6. Handle the completed gesture
                             when (gestureType) {
                                 GestureType.Scroll -> {
+                                    if (remoteScroll) return@awaitEachGesture
                                     // Apply fling animation
                                     val velocity = velocityTracker.calculateVelocity()
                                     scrollJob?.cancel()
