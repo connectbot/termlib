@@ -50,6 +50,83 @@ class TerminalUrlExtractionTest {
     }
 
     @Test
+    fun longAuthorizationUrlIsReassembledAcrossScrollbackAndVisibleRows() {
+        (TerminalEmulatorFactory.create(initialRows = 6, initialCols = 24) as TerminalEmulatorImpl).use { terminal ->
+            val url = "https://auth.example/authorize?client_id=terminal&response_type=code&" +
+                "redirect_uri=http%3A%2F%2Flocalhost%3A1455%2Fauth%2Fcallback&" +
+                "scope=openid%20profile%20email&code_challenge=${"abc-123_xyz".repeat(35)}&state=example"
+            val nextUrl = "https://next.example/"
+            terminal.send("$url\r\n$nextUrl")
+            drain(terminal)
+
+            assertTrue(terminal.snapshot.value.scrollback.isNotEmpty())
+            assertEquals(listOf(url, nextUrl), terminal.getUrls().map { it.url })
+        }
+    }
+
+    @Test
+    fun consecutiveHardBrokenUrlsStaySeparate() {
+        (TerminalEmulatorFactory.create(initialRows = 5, initialCols = 80) as TerminalEmulatorImpl).use { terminal ->
+            terminal.send("https://remote.example/\r\nhttps://local.example/\r\nhttps://eof.example/")
+            drain(terminal)
+
+            assertEquals(
+                listOf("https://remote.example/", "https://local.example/", "https://eof.example/"),
+                terminal.getUrls().map { it.url },
+            )
+        }
+    }
+
+    @Test
+    fun ambiguousQueryContinuationReturnsAllDestinations() {
+        (TerminalEmulatorFactory.create(initialRows = 5, initialCols = 80) as TerminalEmulatorImpl).use { terminal ->
+            terminal.send("https://redirect.example/?next=\r\nhttps://target.example/")
+            drain(terminal)
+
+            assertEquals(
+                listOf(
+                    "https://redirect.example/?next=",
+                    "https://redirect.example/?next=https://target.example/",
+                    "https://target.example/",
+                ),
+                terminal.getUrls().map { it.url },
+            )
+        }
+    }
+
+    @Test
+    fun paneWrapsUseTheSamePaneOnTheNextRow() {
+        for (divider in listOf('│', '|')) {
+            (TerminalEmulatorFactory.create(initialRows = 5, initialCols = 53) as TerminalEmulatorImpl).use { terminal ->
+                val left = "https://left.example/path/"
+                val right = "https://right.example/more"
+                assertEquals(left.length, right.length)
+                val paneWidth = left.length
+                // A multiplexer positions successive pane rows explicitly.
+                terminal.send("$left$divider$right\u001B[2;1H")
+                terminal.send("finish".padEnd(paneWidth) + divider + "-tail\u001B[3;1H")
+                terminal.send(" ".repeat(paneWidth) + divider + "https://other.example")
+                drain(terminal)
+
+                assertEquals(
+                    listOf(left, "${left}finish", right, "$right-tail", "https://other.example"),
+                    terminal.getUrls().map { it.url },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun softWrapCanSplitTheScheme() {
+        (TerminalEmulatorFactory.create(initialRows = 5, initialCols = 20) as TerminalEmulatorImpl).use { terminal ->
+            terminal.send(" ".repeat(16) + "https://example.com/path")
+            drain(terminal)
+
+            assertEquals(listOf("https://example.com/path"), terminal.getUrls().map { it.url })
+        }
+    }
+
+    @Test
     fun primaryScrollbackUrlIsReturnedForCurrentViewOutsideAltScreen() {
         val emulator = TerminalEmulatorFactory.create(initialRows = 3, initialCols = 80)
         val impl = emulator as TerminalEmulatorImpl
@@ -101,6 +178,19 @@ class TerminalUrlExtractionTest {
             ),
             emulator.getUrls(),
         )
+    }
+
+    @Test
+    fun osc8InContinuationDoesNotHideStandaloneAnchor() {
+        (TerminalEmulatorFactory.create(initialRows = 5, initialCols = 20) as TerminalEmulatorImpl).use { terminal ->
+            terminal.send("https://example.com/\r\n${osc8Start("https://target.example")}path${osc8End()}")
+            drain(terminal)
+
+            assertEquals(
+                listOf("https://example.com/", "https://target.example"),
+                terminal.getUrls().map { it.url },
+            )
+        }
     }
 
     @Test

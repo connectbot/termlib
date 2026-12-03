@@ -213,8 +213,9 @@ sealed interface TerminalEmulator : AutoCloseable {
      * Extract URLs from terminal output.
      *
      * This always performs explicit OSC 8 and plain-text regex URL extraction,
-     * independent of [autoDetectUrls]. Plain-text URL extraction includes URLs
-     * split across wrapped adjacent rows.
+     * independent of [autoDetectUrls]. Plain-text extraction can return
+     * overlapping destinations when adjacent rows could contain standalone
+     * URLs or a single continued URL.
      *
      * Primary-screen scans include scrollback before visible screen lines.
      * While the alternate screen is active, primary scrollback is not scanned.
@@ -1339,7 +1340,7 @@ internal class TerminalEmulatorImpl(
         }
     }
 
-    private fun extractUrls(lines: List<TerminalLine>): List<TerminalUrl> = resolveTerminalLinks(lines, autoDetect = true)
+    private fun extractUrls(lines: List<TerminalLine>): List<TerminalUrl> = resolveTerminalLinks(lines, autoDetect = true, includeAlternatives = true)
         .distinctBy { it.url }
         .map { TerminalUrl(it.url, it.source) }
 

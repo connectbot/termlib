@@ -118,6 +118,16 @@ class AccessibilityLinksAndTouchTest {
         assertEquals(listOf("https://example.com/path"), opened)
     }
 
+    @Test fun reviewKeepsStandaloneTargetsForAmbiguousQueryContinuation() {
+        install(
+            accessibilityLine("https://redirect.example/?next="),
+            accessibilityLine("https://target.example/"),
+        )
+        val links = TerminalReviewDocument(snapshot).links(true)
+        assertEquals(listOf("https://redirect.example/?next=", "https://target.example/"), links.map { it.url })
+        assertEquals(listOf(0, 1), links.map { it.start.row })
+    }
+
     @Test fun linkActionsNavigateHistoryWithoutWrappingAndExtendSelections() {
         install(linkedLine(), history = List(8) { if (it == 0) linkedLine() else accessibilityLine("history $it") })
         view.focusRow(8, 0)
