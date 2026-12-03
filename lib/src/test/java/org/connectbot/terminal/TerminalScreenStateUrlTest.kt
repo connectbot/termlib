@@ -116,6 +116,43 @@ class TerminalScreenStateUrlTest {
     }
 
     @Test
+    fun independentUrlsKeepTheirOwnTouchTargets() {
+        val state = screenState(80, "https://redirect.example/?next=", "https://target.example/")
+
+        assertEquals("https://redirect.example/?next=", state.getHyperlinkUrlAt(0, 4, autoDetectUrls = true))
+        assertEquals("https://target.example/", state.getHyperlinkUrlAt(1, 4, autoDetectUrls = true))
+    }
+
+    @Test
+    fun paneContinuationHighlightsOnlyCellsInTheSamePane() {
+        val first = "https://left.example/path/"
+        val state = screenState(60, "$first│other pane", "finish".padEnd(first.length) + "│unrelated")
+
+        assertEquals("${first}finish", state.getHyperlinkUrlAt(0, 4, autoDetectUrls = true))
+        assertEquals("${first}finish", state.getHyperlinkUrlAt(1, 4, autoDetectUrls = true))
+        assertNull(state.getHyperlinkUrlAt(1, first.length, autoDetectUrls = true))
+        assertNull(state.getHyperlinkUrlAt(1, first.length + 1, autoDetectUrls = true))
+    }
+
+    @Test
+    fun softWrapIntoOsc8StillListsTheUncoveredUrl() {
+        val lines = listOf(
+            lineOf(0, "https://example.com/", 20),
+            lineOf(
+                1,
+                "path",
+                20,
+                listOf(SemanticSegment(0, 4, SemanticType.HYPERLINK, "https://target.example")),
+            ),
+        )
+
+        assertEquals(
+            listOf("https://example.com/", "https://target.example"),
+            resolveTerminalLinks(lines, autoDetect = true, includeAlternatives = true).map { it.url },
+        )
+    }
+
+    @Test
     fun blankRowBreaksContinuation() {
         val state = screenState(
             40,
@@ -319,8 +356,7 @@ class TerminalScreenStateUrlTest {
     }
 
     @Test
-    fun maxContinuationRowsLimitBreaksScanning() {
-        // MAX_URL_CONTINUATION_ROWS is 6. Let's create a URL spanning 7 rows.
+    fun continuationCanExtendPastSixRows() {
         val state = screenState(
             20,
             "https://example.com/", // row 0
@@ -331,10 +367,9 @@ class TerminalScreenStateUrlTest {
             "e/", // row 5
             "f/", // row 6
         )
-        // Row 6 (f/) should not be joined because it exceeds MAX_URL_CONTINUATION_ROWS limit (row - anchorRow = 6)
         assertEquals(
-            "https://example.com/a/b/c/d/e/",
-            state.getHyperlinkUrlAt(0, 5, autoDetectUrls = true),
+            "https://example.com/a/b/c/d/e/f/",
+            state.getHyperlinkUrlAt(6, 1, autoDetectUrls = true),
         )
     }
 }

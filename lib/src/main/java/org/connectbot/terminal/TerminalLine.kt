@@ -91,15 +91,7 @@ internal data class TerminalLine(
      * Each triple is (startCol, endColExclusive, url).
      */
     internal val autoDetectedUrls: List<Triple<Int, Int, String>> by lazy {
-        if (cells.isEmpty()) return@lazy emptyList()
-        URL_REGEX.findAll(columnText).mapNotNull { match ->
-            val trimmed = match.value.trimDetectedUrl()
-            if (trimmed.isEmpty()) {
-                null
-            } else {
-                Triple(match.range.first, match.range.first + trimmed.length, trimmed)
-            }
-        }.toList()
+        detectUrlsInRow(columnText)
     }
 
     /**
