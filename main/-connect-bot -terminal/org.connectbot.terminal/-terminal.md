@@ -52,6 +52,6 @@ release
 | delKeyMode | How the backspace/delete keys should map to terminal characters |
 | onPageGesture | Optional callback receiving VTermKey.PAGEUP or VTermKey.PAGEDOWN for vertical                       drags starting in the left third, once per five measured text rows. Null keeps                       normal scrollback everywhere. Selection and pinch zoom take priority; paging                       does not scroll local history or fling. Upward drags emit PAGEDOWN. |
 | onInterceptKey | Optional callback to intercept raw Compose KeyEvents before the terminal emulator handles them. Return true to consume the event. |
-| accessibilityOptions | Preferences for live output and cursor feedback. |
+| accessibilityOptions | Preferences for feedback, initial accessibility focus, and visible review controls. |
 | onAccessibilityControllerAvailable | Receives main-thread controls for frozen output review. |
 | accessibilityState | Optional session-owned review state retained across terminal views. |

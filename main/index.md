@@ -85,7 +85,7 @@ Keyboard → TerminalEmulator.dispatchKey() → libvterm → onKeyboardInput() �
 
 Changes since 0.3.15.
 
-[Compare source versions](https://github.com/connectbot/termlib/compare/0.3.15...314b6350b12d0eed87d860e3d33448105a0a6c74)
+[Compare source versions](https://github.com/connectbot/termlib/compare/0.3.15...80bcfb5ba41737ea86bb7ca2ec37e3a069ba9d97)
 
 ### Terminal
 
@@ -111,7 +111,11 @@ Changes since 0.3.15.
 
 - Added: [constructor(announceOutput: Boolean = true, announceCursor: Boolean = true, requestInitialFocus: Boolean = false)](-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/-terminal-accessibility-options.html)
 
+- Added: [constructor(announceOutput: Boolean = true, announceCursor: Boolean = true, requestInitialFocus: Boolean = false, showControls: Boolean = false)](-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/-terminal-accessibility-options.html)
+
 - Added: [fun copy(announceOutput: Boolean = this.announceOutput, announceCursor: Boolean = this.announceCursor): TerminalAccessibilityOptions](-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/copy.html)
+
+- Added: [fun copy(announceOutput: Boolean = this.announceOutput, announceCursor: Boolean = this.announceCursor, requestInitialFocus: Boolean = this.requestInitialFocus): TerminalAccessibilityOptions](-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/copy.html)
 
 - Added: [val announceCursor: Boolean](-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/announce-cursor.html)
 
@@ -119,7 +123,9 @@ Changes since 0.3.15.
 
 - Added: [val requestInitialFocus: Boolean](-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/request-initial-focus.html)
 
-- Added: [data class TerminalAccessibilityOptions(val announceOutput: Boolean = true, val announceCursor: Boolean = true, val requestInitialFocus: Boolean = false)](-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/index.html)
+- Added: [val showControls: Boolean](-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/show-controls.html)
+
+- Added: [data class TerminalAccessibilityOptions(val announceOutput: Boolean = true, val announceCursor: Boolean = true, val requestInitialFocus: Boolean = false, val showControls: Boolean = false)](-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/index.html)
 
 #### org.connectbot.terminal.TerminalAccessibilityState
 

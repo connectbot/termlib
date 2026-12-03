@@ -115,7 +115,7 @@
   <!-- BEGIN DOCS API CHANGES -->
 <section id="api-changes"><h2>New and changed APIs</h2>
 <p>Changes since 0.3.15.</p>
-<p><a href="https://github.com/connectbot/termlib/compare/0.3.15...314b6350b12d0eed87d860e3d33448105a0a6c74">Compare source versions</a></p>
+<p><a href="https://github.com/connectbot/termlib/compare/0.3.15...80bcfb5ba41737ea86bb7ca2ec37e3a069ba9d97">Compare source versions</a></p>
 <h3>Terminal</h3>
 <h4><a href="-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-controller/index.html"><code class="language-kotlin">org.connectbot.terminal.TerminalAccessibilityController</code></a></h4><ul>
 <li>Added: <a href="-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-controller/refresh-review.html"><code class="language-kotlin">abstract fun refreshReview()</code></a></li>
@@ -129,11 +129,14 @@
 <h4><a href="-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/index.html"><code class="language-kotlin">org.connectbot.terminal.TerminalAccessibilityOptions</code></a></h4><ul>
 <li>Added: <a href="-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/-terminal-accessibility-options.html"><code class="language-kotlin">constructor(announceOutput: Boolean = true, announceCursor: Boolean = true)</code></a></li>
 <li>Added: <a href="-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/-terminal-accessibility-options.html"><code class="language-kotlin">constructor(announceOutput: Boolean = true, announceCursor: Boolean = true, requestInitialFocus: Boolean = false)</code></a></li>
+<li>Added: <a href="-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/-terminal-accessibility-options.html"><code class="language-kotlin">constructor(announceOutput: Boolean = true, announceCursor: Boolean = true, requestInitialFocus: Boolean = false, showControls: Boolean = false)</code></a></li>
 <li>Added: <a href="-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/copy.html"><code class="language-kotlin">fun copy(announceOutput: Boolean = this.announceOutput, announceCursor: Boolean = this.announceCursor): TerminalAccessibilityOptions</code></a></li>
+<li>Added: <a href="-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/copy.html"><code class="language-kotlin">fun copy(announceOutput: Boolean = this.announceOutput, announceCursor: Boolean = this.announceCursor, requestInitialFocus: Boolean = this.requestInitialFocus): TerminalAccessibilityOptions</code></a></li>
 <li>Added: <a href="-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/announce-cursor.html"><code class="language-kotlin">val announceCursor: Boolean</code></a></li>
 <li>Added: <a href="-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/announce-output.html"><code class="language-kotlin">val announceOutput: Boolean</code></a></li>
 <li>Added: <a href="-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/request-initial-focus.html"><code class="language-kotlin">val requestInitialFocus: Boolean</code></a></li>
-<li>Added: <a href="-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/index.html"><code class="language-kotlin">data class TerminalAccessibilityOptions(val announceOutput: Boolean = true, val announceCursor: Boolean = true, val requestInitialFocus: Boolean = false)</code></a></li>
+<li>Added: <a href="-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/show-controls.html"><code class="language-kotlin">val showControls: Boolean</code></a></li>
+<li>Added: <a href="-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-options/index.html"><code class="language-kotlin">data class TerminalAccessibilityOptions(val announceOutput: Boolean = true, val announceCursor: Boolean = true, val requestInitialFocus: Boolean = false, val showControls: Boolean = false)</code></a></li>
 </ul>
 <h4><a href="-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-state/index.html"><code class="language-kotlin">org.connectbot.terminal.TerminalAccessibilityState</code></a></h4><ul>
 <li>Added: <a href="-connect-bot%20-terminal/org.connectbot.terminal/-terminal-accessibility-state/-terminal-accessibility-state.html"><code class="language-kotlin">constructor()</code></a></li>
