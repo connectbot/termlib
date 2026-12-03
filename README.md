@@ -34,3 +34,5 @@ emulation.
 ## Used libraries
 
 * libvterm by Paul Evans <leonerd@leonerd.org.uk>; MIT licensed
+
+<a href="https://blacksmith.sh/"><img src=".github/blacksmith-powered-wob.png" alt="CI powered by Blacksmith" width="300"></a>
