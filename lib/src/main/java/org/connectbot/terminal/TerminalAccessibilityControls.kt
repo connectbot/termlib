@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -23,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +36,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -56,6 +59,7 @@ internal fun TerminalAccessibilityControls(
     onMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
     feedbackEnabled: Boolean = true,
+    showControls: Boolean,
 ) {
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -73,6 +77,9 @@ internal fun TerminalAccessibilityControls(
         view?.focusRow(match.first, match.second)
         onMessage(resources.getString(R.string.terminal_a11y_search_results, matchIndex + 1, matches.size))
     }
+    SideEffect {
+        view?.onMoveSearchMatch = if (matches.isEmpty()) null else { step -> showMatch(matchIndex + step) }
+    }
     LaunchedEffect(review.document, query, searchRequested) {
         if (review.isReviewing && query.isNotEmpty() && !searchRequested) {
             // Let the search dialog detach before transferring accessibility focus.
@@ -80,90 +87,75 @@ internal fun TerminalAccessibilityControls(
             showMatch(0)
         }
     }
-    Column(modifier.background(MaterialTheme.colorScheme.surface)) {
-        FlowRow {
-            // Preserve the focused semantics node when returning to live output.
-            // Removing the Resume button makes TalkBack recover focus outside the terminal.
-            TextButton(onClick = {
+    if (showControls) {
+        Column(modifier.background(MaterialTheme.colorScheme.surface)) {
+            FlowRow {
+                // Preserve the focused semantics node when returning to live output.
+                // Removing the Resume button makes TalkBack recover focus outside the terminal.
+                TextButton(onClick = {
+                    if (review.isReviewing) {
+                        review.resumeLiveOutput()
+                    } else {
+                        review.startReview()
+                        view?.focusRow(review.focusedRow ?: 0)
+                    }
+                }) { Text(stringResource(if (review.isReviewing) R.string.terminal_a11y_resume else R.string.terminal_a11y_review)) }
                 if (review.isReviewing) {
-                    review.resumeLiveOutput()
-                } else {
-                    review.startReview()
-                    view?.focusRow(review.focusedRow ?: 0)
+                    TextButton(onClick = { review.refreshReview() }) { Text(stringResource(R.string.terminal_a11y_refresh)) }
                 }
-            }) { Text(stringResource(if (review.isReviewing) R.string.terminal_a11y_resume else R.string.terminal_a11y_review)) }
-            if (review.isReviewing) {
-                TextButton(onClick = { review.refreshReview() }) { Text(stringResource(R.string.terminal_a11y_refresh)) }
-            }
-            if (keyboardEnabled) {
-                TextButton(onClick = { review.returnToInput() }) { Text(stringResource(R.string.terminal_a11y_input)) }
-                TextButton(onClick = onCompose) { Text(stringResource(R.string.terminal_a11y_compose)) }
-            }
-            TextButton(onClick = {
-                review.startReview()
-                onSearchRequested(true)
-            }) { Text(stringResource(R.string.terminal_a11y_search)) }
-            if (review.isReviewing) {
-                var menuOpen by remember { mutableStateOf(false) }
-                Box {
-                    TextButton(onClick = { menuOpen = true }) { Text(stringResource(R.string.terminal_a11y_review_actions)) }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        val actions = listOf(
-                            R.id.terminal_a11y_previous_line to R.string.terminal_a11y_previous_line,
-                            R.id.terminal_a11y_next_line to R.string.terminal_a11y_next_line,
-                            R.id.terminal_a11y_start_line to R.string.terminal_a11y_start_line,
-                            R.id.terminal_a11y_end_line to R.string.terminal_a11y_end_line,
-                            R.id.terminal_a11y_previous_link to R.string.terminal_a11y_previous_link,
-                            R.id.terminal_a11y_next_link to R.string.terminal_a11y_next_link,
-                            R.id.terminal_a11y_open_link to R.string.terminal_a11y_open_link,
-                            R.id.terminal_a11y_start_output to R.string.terminal_a11y_start_output,
-                            R.id.terminal_a11y_end_output to R.string.terminal_a11y_end_output,
-                            R.id.terminal_a11y_mark to if (view?.isMarking == true) R.string.terminal_a11y_stop_mark else R.string.terminal_a11y_mark,
-                            R.id.terminal_a11y_switch_endpoint to R.string.terminal_a11y_switch_endpoint,
-                            R.id.terminal_a11y_select_all to R.string.terminal_a11y_select_all,
-                            androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_COPY to R.string.terminal_a11y_copy_selection,
-                            R.id.terminal_a11y_clear_selection to R.string.terminal_a11y_clear_selection,
-                            R.id.terminal_a11y_formatting to R.string.terminal_a11y_formatting,
-                        )
-                        actions.forEach { (action, label) ->
-                            DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
-                                menuOpen = false
-                                scope.launch {
-                                    // Detach the popup before transferring accessibility focus.
-                                    delay(100)
-                                    if (review.isReviewing) view?.reviewAction(action)
-                                }
-                            })
+                if (keyboardEnabled) {
+                    TextButton(onClick = { review.returnToInput() }) { Text(stringResource(R.string.terminal_a11y_input)) }
+                    TextButton(onClick = onCompose) { Text(stringResource(R.string.terminal_a11y_compose)) }
+                }
+                TextButton(onClick = {
+                    review.startReview()
+                    onSearchRequested(true)
+                }) { Text(stringResource(R.string.terminal_a11y_search)) }
+                if (review.isReviewing) {
+                    var menuOpen by remember { mutableStateOf(false) }
+                    Box {
+                        TextButton(onClick = { menuOpen = true }) { Text(stringResource(R.string.terminal_a11y_review_actions)) }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            val actions = listOf(
+                                R.id.terminal_a11y_previous_line to R.string.terminal_a11y_previous_line,
+                                R.id.terminal_a11y_next_line to R.string.terminal_a11y_next_line,
+                                R.id.terminal_a11y_start_line to R.string.terminal_a11y_start_line,
+                                R.id.terminal_a11y_end_line to R.string.terminal_a11y_end_line,
+                                R.id.terminal_a11y_previous_link to R.string.terminal_a11y_previous_link,
+                                R.id.terminal_a11y_next_link to R.string.terminal_a11y_next_link,
+                                R.id.terminal_a11y_open_link to R.string.terminal_a11y_open_link,
+                                R.id.terminal_a11y_start_output to R.string.terminal_a11y_start_output,
+                                R.id.terminal_a11y_end_output to R.string.terminal_a11y_end_output,
+                                R.id.terminal_a11y_mark to if (view?.isMarking == true) R.string.terminal_a11y_stop_mark else R.string.terminal_a11y_mark,
+                                R.id.terminal_a11y_switch_endpoint to R.string.terminal_a11y_switch_endpoint,
+                                R.id.terminal_a11y_select_all to R.string.terminal_a11y_select_all,
+                                androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_COPY to R.string.terminal_a11y_copy_selection,
+                                R.id.terminal_a11y_clear_selection to R.string.terminal_a11y_clear_selection,
+                                R.id.terminal_a11y_formatting to R.string.terminal_a11y_formatting,
+                            )
+                            actions.forEach { (action, label) ->
+                                DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
+                                    menuOpen = false
+                                    scope.launch {
+                                        // Detach the popup before transferring accessibility focus.
+                                        delay(100)
+                                        if (review.isReviewing) view?.reviewAction(action)
+                                    }
+                                })
+                            }
                         }
                     }
                 }
+                if (matches.isNotEmpty()) {
+                    TextButton(onClick = { showMatch(matchIndex - 1) }) { Text(stringResource(R.string.terminal_a11y_previous_match)) }
+                    TextButton(onClick = { showMatch(matchIndex + 1) }) { Text(stringResource(R.string.terminal_a11y_next_match)) }
+                }
             }
-            if (matches.isNotEmpty()) {
-                TextButton(onClick = { showMatch(matchIndex - 1) }) { Text(stringResource(R.string.terminal_a11y_previous_match)) }
-                TextButton(onClick = { showMatch(matchIndex + 1) }) { Text(stringResource(R.string.terminal_a11y_next_match)) }
-            }
+            TerminalFeedbackStatus(review, message, feedbackEnabled, visible = true, modifier = Modifier.fillMaxWidth())
         }
-        val color = MaterialTheme.colorScheme.onSurface.toArgb()
-        val status = message?.text ?: stringResource(if (review.isReviewing) R.string.terminal_a11y_paused else R.string.terminal_a11y_live)
-        AndroidView(
-            factory = {
-                TextView(it).apply {
-                    accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-                    setLines(2)
-                    ellipsize = TextUtils.TruncateAt.END
-                }
-            },
-            update = {
-                it.accessibilityLiveRegion = if (feedbackEnabled) View.ACCESSIBILITY_LIVE_REGION_POLITE else View.ACCESSIBILITY_LIVE_REGION_NONE
-                it.setTextColor(color)
-                if (it.tag !== message || it.text.toString() != status) {
-                    it.tag = message
-                    it.text = status
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
+    } else if (feedbackEnabled) {
+        // A laid-out live region stays discoverable without reserving terminal rows.
+        TerminalFeedbackStatus(review, message, feedbackEnabled, visible = false, modifier = Modifier.size(1.dp))
     }
     if (searchRequested) {
         val focus = remember { FocusRequester() }
@@ -201,4 +193,35 @@ internal fun TerminalAccessibilityControls(
             dismissButton = { TextButton(onClick = { composeMode.deactivate() }) { Text(stringResource(R.string.terminal_a11y_cancel)) } },
         )
     }
+}
+
+@Composable
+private fun TerminalFeedbackStatus(
+    review: TerminalReviewSession,
+    message: TerminalAccessibilityMessage?,
+    feedbackEnabled: Boolean,
+    visible: Boolean,
+    modifier: Modifier,
+) {
+    val color = MaterialTheme.colorScheme.onSurface.toArgb()
+    val status = message?.text ?: stringResource(if (review.isReviewing) R.string.terminal_a11y_paused else R.string.terminal_a11y_live)
+    AndroidView(
+        factory = {
+            TextView(it).apply {
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                setLines(2)
+                ellipsize = TextUtils.TruncateAt.END
+            }
+        },
+        update = {
+            it.accessibilityLiveRegion = if (feedbackEnabled) View.ACCESSIBILITY_LIVE_REGION_POLITE else View.ACCESSIBILITY_LIVE_REGION_NONE
+            it.setTextColor(if (visible) color else android.graphics.Color.TRANSPARENT)
+            if (it.tag !== message || it.text.toString() != status) {
+                it.tag = message
+                it.text = status
+            }
+        },
+        modifier = modifier,
+    )
 }

@@ -10,21 +10,32 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.util.TreeMap
 
-/** Feedback preferences. Direct terminal input remains the default input mode. */
+/** Preferences for terminal accessibility feedback, focus, and visible controls. */
 data class TerminalAccessibilityOptions(
     val announceOutput: Boolean = true,
     val announceCursor: Boolean = true,
     /** One initial focus request per view, when the hosting screen is ready. */
     val requestInitialFocus: Boolean = false,
+    /** Display the optional terminal review and input controls. */
+    val showControls: Boolean = false,
 ) {
     // Retain the original JVM signatures, including Kotlin default-argument
-    // bridges, for clients compiled before initial focus was configurable.
+    // bridges, for clients compiled against earlier versions of these options.
     constructor(announceOutput: Boolean = true, announceCursor: Boolean = true) : this(announceOutput, announceCursor, false)
+
+    constructor(announceOutput: Boolean = true, announceCursor: Boolean = true, requestInitialFocus: Boolean = false) :
+        this(announceOutput, announceCursor, requestInitialFocus, false)
 
     fun copy(
         announceOutput: Boolean = this.announceOutput,
         announceCursor: Boolean = this.announceCursor,
-    ): TerminalAccessibilityOptions = TerminalAccessibilityOptions(announceOutput, announceCursor, requestInitialFocus)
+        requestInitialFocus: Boolean = this.requestInitialFocus,
+    ): TerminalAccessibilityOptions = TerminalAccessibilityOptions(announceOutput, announceCursor, requestInitialFocus, showControls)
+
+    fun copy(
+        announceOutput: Boolean = this.announceOutput,
+        announceCursor: Boolean = this.announceCursor,
+    ): TerminalAccessibilityOptions = TerminalAccessibilityOptions(announceOutput, announceCursor, requestInitialFocus, showControls)
 }
 
 /** Main-thread controls for inspecting a frozen copy of terminal output. */

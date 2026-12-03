@@ -316,7 +316,7 @@ private const val DOUBLE_UNDERLINE_SPACING = 2f
  *                      normal scrollback everywhere. Selection and pinch zoom take priority; paging
  *                      does not scroll local history or fling. Upward drags emit PAGEDOWN.
  * @param onInterceptKey Optional callback to intercept raw Compose KeyEvents before the terminal emulator handles them. Return true to consume the event.
- * @param accessibilityOptions Preferences for live output and cursor feedback.
+ * @param accessibilityOptions Preferences for feedback, initial accessibility focus, and visible review controls.
  * @param onAccessibilityControllerAvailable Receives main-thread controls for frozen output review.
  * @param accessibilityState Optional session-owned review state retained across terminal views.
  */
@@ -520,6 +520,10 @@ internal fun TerminalWithAccessibility(
     val systemAccessibilityEnabled by rememberAccessibilityState()
     val accessibilityEnabled = forceAccessibilityEnabled ?: systemAccessibilityEnabled
 
+    val showControls = accessibilityOptions.showControls
+    val reviewAvailable = accessibilityEnabled || showControls
+    val commandEditor = remember(terminalEmulator) { ComposeMode() }
+
     // Observe terminal state via StateFlow
     val liveScreenState = rememberTerminalScreenState(terminalEmulator)
     val retainedAccessibilityState = accessibilityState ?: remember(terminalEmulator) { TerminalAccessibilityState() }
@@ -535,7 +539,7 @@ internal fun TerminalWithAccessibility(
     var accessibilityControlsHeight by remember { mutableStateOf(0) }
     val touchExplorationEnabled = if (accessibilityEnabled) rememberTouchExplorationState().value else false
     LaunchedEffect(review, onAccessibilityControllerAvailable) { onAccessibilityControllerAvailable?.invoke(review) }
-    LaunchedEffect(accessibilityEnabled) { if (!accessibilityEnabled) review.resumeLiveOutput() }
+    LaunchedEffect(reviewAvailable) { if (!reviewAvailable) review.resumeLiveOutput() }
     if (accessibilityEnabled) {
         AccessibleOutputFeedback(terminalEmulator, !isReviewMode, accessibilityOptions) { accessibilityMessage = TerminalAccessibilityMessage(it) }
         LaunchedEffect(terminalEmulator, accessibilityOptions.announceOutput, accessibilityOptions.announceCursor) {
@@ -551,7 +555,7 @@ internal fun TerminalWithAccessibility(
     }
     SideEffect {
         keyboardHandler.onInterceptKey = currentOnInterceptKey
-        keyboardHandler.inputEnabled = !review.isReviewing
+        keyboardHandler.inputEnabled = !review.isReviewing && !commandEditor.isActive
     }
 
     // Font size and zoom state
@@ -568,7 +572,7 @@ internal fun TerminalWithAccessibility(
     val availableWidth = if (resizeSuspended) retainedWidth else measuredWidth
     val availableHeight = (
         (if (resizeSuspended) retainedHeight else measuredHeight) -
-            if (accessibilityEnabled) accessibilityControlsHeight else 0
+            if (showControls) accessibilityControlsHeight else 0
         ).coerceAtLeast(0)
 
     // Magnifying glass state
@@ -610,13 +614,13 @@ internal fun TerminalWithAccessibility(
                 inputImeRequested = false
                 returnToInputRequested = false
             }
-            keyboardHandler.inputEnabled = !review.isReviewing
+            keyboardHandler.inputEnabled = !review.isReviewing && !commandEditor.isActive
             if (accessibilityEnabled) terminalEmulator.drainAccessibleOutput()
             accessibilityMessage = null
         }
     }
     SideEffect {
-        currentInputView?.imeAllowed = shouldShowIme && !isReviewMode
+        currentInputView?.imeAllowed = shouldShowIme && !isReviewMode && !commandEditor.isActive
         currentInputView?.observeImeVisibility(imeVisible)
     }
     LaunchedEffect(imeVisible) { currentVisibilityCallback(imeVisible) }
@@ -643,7 +647,7 @@ internal fun TerminalWithAccessibility(
                 view.showIme()
             } else if (shouldShowIme) {
                 logger.debug("Requesting IME for terminal editor")
-                if (!isReviewMode) view.showIme()
+                if (!isReviewMode && !commandEditor.isActive) view.showIme()
             } else {
                 logger.debug("Hiding IME via InputMethodManager")
                 view.hideIme()
@@ -889,32 +893,25 @@ internal fun TerminalWithAccessibility(
     val composeMode = remember(terminalEmulator) {
         ComposeMode()
     }
-    SideEffect {
-        val editorOwnsInput = accessibilityEnabled && composeMode.isActive
-        keyboardHandler.inputEnabled = !isReviewMode && !editorOwnsInput
-        currentInputView?.imeAllowed = shouldShowIme && !isReviewMode && !editorOwnsInput
+    val openCommandEditor = {
+        review.resumeLiveOutput()
+        imeInputView?.hideIme()
+        selectionController.clearSelection()
+        commandEditor.activate()
     }
 
     // Compose controller - expose API for external control
-    val composeController = remember(terminalEmulator, composeMode, keyboardHandler, selectionController, accessibilityEnabled) {
+    val composeController = remember(terminalEmulator, composeMode, keyboardHandler, selectionController) {
         object : ComposeController {
             override val isComposeModeActive: Boolean
                 get() = composeMode.isActive
 
             override fun startComposeMode() {
-                if (accessibilityEnabled) {
-                    review.resumeLiveOutput()
-                    imeInputView?.hideIme()
-                }
                 selectionController.clearSelection()
                 composeMode.activate()
             }
 
             override fun stopComposeMode() {
-                if (accessibilityEnabled) {
-                    composeMode.deactivate()
-                    return
-                }
                 // Flush any in-flight IME composition into the terminal before leaving
                 // compose mode, so the user's typing isn't silently dropped on toggle off.
                 composeMode.commit()?.let { text ->
@@ -1069,9 +1066,9 @@ internal fun TerminalWithAccessibility(
                                 } else {
                                     false
                                 }
-                            } else if (accessibilityEnabled && composeMode.isActive) {
+                            } else if (commandEditor.isActive || searchRequested) {
                                 false
-                            } else if (accessibilityEnabled && currentInputView?.hasFocus() != true) {
+                            } else if (showControls && currentInputView?.hasFocus() != true) {
                                 false
                             } else {
                                 keyboardHandler.onKeyEvent(event)
@@ -1173,9 +1170,9 @@ internal fun TerminalWithAccessibility(
                             color = Color(0xFF4CAF50).copy(alpha = 0.6f),
                         )
                 } else {
-                    if (accessibilityEnabled) Modifier.fillMaxWidth().height(with(density) { availableHeight.toDp() }) else Modifier.fillMaxSize()
+                    if (showControls) Modifier.fillMaxWidth().height(with(density) { availableHeight.toDp() }) else Modifier.fillMaxSize()
                 }
-                ).then(if (accessibilityEnabled) Modifier.clipToBounds() else Modifier)
+                ).then(if (showControls) Modifier.clipToBounds() else Modifier)
                 .pointerInput(terminalEmulator, baseCharWidth, baseCharHeight, isReviewMode, touchExplorationEnabled) {
                     val touchSlopSquared =
                         viewConfiguration.touchSlop * viewConfiguration.touchSlop
@@ -1818,7 +1815,7 @@ internal fun TerminalWithAccessibility(
                     val snapshot = screenState.snapshot
 
                     // Draw compose mode overlay
-                    if (composeMode.isActive && !accessibilityEnabled && screenState.scrollbackPosition == 0) {
+                    if (composeMode.isActive && !commandEditor.isActive && screenState.scrollbackPosition == 0) {
                         drawComposeOverlay(
                             buffer = composeMode.buffer,
                             cursorRow = snapshot.cursorRow,
@@ -1868,14 +1865,14 @@ internal fun TerminalWithAccessibility(
                 }
             }
 
-            if (accessibilityEnabled) {
+            if (reviewAvailable) {
                 AndroidView(
                     factory = { context -> TerminalAccessibilityView(context, review).also { accessibilityView = it } },
                     update = { view ->
                         view.requestInitialFocus = accessibilityOptions.requestInitialFocus
                         view.onMessage = { accessibilityMessage = TerminalAccessibilityMessage(it) }
                         view.onSearch = { searchRequested = true }
-                        view.onCompose = if (keyboardEnabled) ({ composeController.startComposeMode() }) else null
+                        view.onCompose = if (keyboardEnabled) openCommandEditor else null
                         view.onLink = currentOnHyperlinkClick
                         view.visualColumn = { row, column -> textPaint.visualColumn(if (review.isReviewing) review.screenState else liveScreenState, row, column, baseCharWidth) }
                         view.logicalColumn = { row, column -> textPaint.logicalColumn(if (review.isReviewing) review.screenState else liveScreenState, row, column, baseCharWidth) }
@@ -1887,19 +1884,20 @@ internal fun TerminalWithAccessibility(
             }
         }
 
-        if (accessibilityEnabled) {
+        if (reviewAvailable || commandEditor.isActive || searchRequested) {
             TerminalAccessibilityControls(
                 review = review,
                 view = accessibilityView,
-                feedbackEnabled = accessibilityOptions.announceOutput || accessibilityOptions.announceCursor,
-                composeMode = composeMode,
+                showControls = showControls,
+                feedbackEnabled = accessibilityEnabled && (accessibilityOptions.announceOutput || accessibilityOptions.announceCursor),
+                composeMode = commandEditor,
                 keyboardEnabled = keyboardEnabled,
                 searchRequested = searchRequested,
                 onSearchRequested = { searchRequested = it },
-                onCompose = composeController::startComposeMode,
+                onCompose = openCommandEditor,
                 onSend = { enter ->
-                    val text = composeMode.commit().orEmpty()
-                    composeMode.deactivate()
+                    val text = commandEditor.commit().orEmpty()
+                    commandEditor.deactivate()
                     terminalEmulator.commands.execute {
                         terminalEmulator.batchOutput {
                             dispatchText(terminalEmulator, 0, text, true)

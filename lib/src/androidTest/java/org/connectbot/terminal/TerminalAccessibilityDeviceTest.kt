@@ -108,7 +108,13 @@ class TerminalAccessibilityDeviceTest {
         assertTrue(host.performAction(R.id.terminal_a11y_resume))
         node { it.text?.toString()?.trim() == "new 1099" }
     }
-    private fun installHistory(count: Int = 20, toolbar: Boolean = false, content: String? = null, keyboard: Boolean = false): TerminalEmulatorImpl {
+    private fun installHistory(
+        count: Int = 20,
+        toolbar: Boolean = false,
+        content: String? = null,
+        keyboard: Boolean = false,
+        forceAccessibilityEnabled: Boolean? = true,
+    ): TerminalEmulatorImpl {
         lateinit var emulator: TerminalEmulatorImpl
         activityRule.scenario.onActivity { activity ->
             emulator = TerminalEmulatorFactory.create(initialRows = 5, initialCols = 40) as TerminalEmulatorImpl
@@ -120,7 +126,14 @@ class TerminalAccessibilityDeviceTest {
                         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                             if (toolbar) TextButton(onClick = {}) { Text("Up") }
                             Box(Modifier.weight(1f).imePadding()) {
-                                TerminalWithAccessibility(emulator, forceAccessibilityEnabled = true, forcedSize = 5 to 40, keyboardEnabled = keyboard, showSoftKeyboard = false)
+                                TerminalWithAccessibility(
+                                    emulator,
+                                    forceAccessibilityEnabled = forceAccessibilityEnabled,
+                                    forcedSize = 5 to 40,
+                                    keyboardEnabled = keyboard,
+                                    showSoftKeyboard = false,
+                                    accessibilityOptions = TerminalAccessibilityOptions(showControls = toolbar),
+                                )
                             }
                         }
                     }
@@ -132,6 +145,20 @@ class TerminalAccessibilityDeviceTest {
 
     private fun button(label: String): AccessibilityNodeInfo = node {
         it.isClickable && find(it) { child -> child.text?.toString() == label } != null
+    }
+
+    @Test fun serviceAloneExposesTerminalActionsWithThePanelHidden() {
+        assumeTrue(!talkBackMode)
+        // UiAutomation registers an accessibility service without requesting touch exploration.
+        automation
+        installHistory(keyboard = true, forceAccessibilityEnabled = null)
+        val host = node { it.className == "android.widget.ScrollView" && it.contentDescription == "Terminal output" }
+        assertTrue(host.actionList.any { it.id == R.id.terminal_a11y_search })
+        assertTrue(find(automation.rootInActiveWindow) { it.text == "Review output" } == null)
+        assertTrue(host.performAction(R.id.terminal_a11y_compose))
+        node { it.isEditable }
+        assertTrue(button("Cancel").performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        node { it.text?.toString()?.trim() == "history 19" }
     }
 
     /** Compose buttons require touch exploration to grant accessibility focus. */
