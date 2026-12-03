@@ -11,7 +11,11 @@ captures the current screen and retained history. The displayed text is frozen a
 speech pauses while the terminal continues processing data. The focused row stays available
 even if the live terminal clears its screen, evicts history, or switches to a full-screen app.
 
-The controls below the terminal also appear as accessibility actions:
+Hosts can opt into a visible panel below the terminal with
+`TerminalAccessibilityOptions(showControls = true)`. In ConnectBot, choose **Settings →
+User interface → Show terminal accessibility controls**. The setting defaults to off and
+works with or without an Android accessibility service. Screen readers can invoke the
+terminal actions with the panel hidden.
 
 - **Refresh review** replaces the snapshot with current output and starts at the current cursor.
 - **Resume live output** releases the snapshot and resumes feedback for subsequent output. Focus stays on the same toggle button (now **Review output**); invoking the accessibility action instead places focus on the live terminal.
@@ -166,8 +170,8 @@ Terminal(
 ```
 
 `TerminalAccessibilityController` exposes `isReviewing`, `startReview()`, `refreshReview()`,
-`resumeLiveOutput()`, and `returnToInput()`. `ComposeController` also opens the standard editor
-when accessibility is enabled. Accessibility services and touch exploration are tracked
+`resumeLiveOutput()`, and `returnToInput()`. The host’s `ComposeController` uses inline composition. The
+**Compose command** action opens the separate command editor. Accessibility services and touch exploration are tracked
 separately; enabling a service alone does not replace ordinary touch gestures.
 
 ## Validation

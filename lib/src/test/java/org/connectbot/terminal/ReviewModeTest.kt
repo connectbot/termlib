@@ -8,6 +8,7 @@ package org.connectbot.terminal
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -73,11 +74,77 @@ class ReviewModeTest {
         rule.runOnIdle { assertFalse(controller.isReviewing) }
     }
 
+    @Test fun panelVisibilityIsIndependentOfEnabledServices() {
+        val emulator = TerminalEmulatorFactory.create(initialRows = 10, initialCols = 40)
+        val service = mutableStateOf(false)
+        val panel = mutableStateOf(false)
+        lateinit var root: View
+        rule.setContent {
+            root = LocalView.current
+            TerminalWithAccessibility(
+                emulator,
+                forceAccessibilityEnabled = service.value,
+                accessibilityOptions = TerminalAccessibilityOptions(showControls = panel.value),
+            )
+        }
+        rule.onNodeWithText("Review output").assertDoesNotExist()
+        rule.waitForTerminalIdle(emulator)
+        val fullSize = emulator.dimensions
+        assertTrue(fullSize.heightPixels > 0)
+        rule.runOnIdle { service.value = true }
+        rule.onNodeWithText("Review output").assertDoesNotExist()
+        rule.waitForTerminalIdle(emulator)
+        assertEquals(fullSize, emulator.dimensions)
+        rule.runOnIdle {
+            assertTrue(bridge(root) != null)
+            service.value = false
+            panel.value = true
+        }
+        rule.onNodeWithText("Review output").performClick()
+        rule.onNodeWithText("Resume live output").performClick()
+        rule.waitForTerminalIdle(emulator)
+        assertTrue(emulator.dimensions.rows < fullSize.rows)
+        rule.runOnIdle { panel.value = false }
+        rule.onNodeWithText("Review output").assertDoesNotExist()
+        rule.waitForTerminalIdle(emulator)
+        assertEquals(fullSize, emulator.dimensions)
+    }
+
+    @Test fun ordinaryComposeStaysInlineWhenAServiceIsEnabled() {
+        val emulator = TerminalEmulatorFactory.create(initialRows = 10, initialCols = 40)
+        val service = mutableStateOf(false)
+        lateinit var controller: ComposeController
+        rule.setContent {
+            TerminalWithAccessibility(
+                emulator,
+                keyboardEnabled = true,
+                showSoftKeyboard = false,
+                forceAccessibilityEnabled = service.value,
+                onComposeControllerAvailable = { controller = it },
+            )
+        }
+        rule.runOnIdle { controller.startComposeMode() }
+        rule.runOnIdle { service.value = true }
+        rule.onNodeWithText("Command").assertDoesNotExist()
+        rule.runOnIdle {
+            assertTrue(controller.isComposeModeActive)
+            controller.stopComposeMode()
+            controller.startComposeMode()
+        }
+        rule.onNodeWithText("Command").assertDoesNotExist()
+        rule.runOnIdle { assertTrue(controller.isComposeModeActive) }
+    }
+
     @Test fun cancellingStandardEditorDoesNotSendInput() {
         val output = mutableListOf<ByteArray>()
         val emulator = TerminalEmulatorFactory.create(initialRows = 10, initialCols = 40, onKeyboardInput = { output.add(it) })
-        rule.setContent { TerminalWithAccessibility(emulator, keyboardEnabled = true, showSoftKeyboard = false, forceAccessibilityEnabled = true) }
-        rule.onNodeWithText("Compose command").performClick()
+        lateinit var root: View
+        rule.setContent {
+            root = LocalView.current
+            TerminalWithAccessibility(emulator, keyboardEnabled = true, showSoftKeyboard = false, forceAccessibilityEnabled = true)
+        }
+        rule.onNodeWithText("Compose command").assertDoesNotExist()
+        rule.runOnIdle { assertTrue(bridge(root)!!.reviewAction(R.id.terminal_a11y_compose)) }
         rule.onNodeWithText("Command").performTextInput("echo must-not-send")
         rule.onNodeWithText("Cancel").performClick()
         rule.runOnIdle { assertTrue(output.isEmpty()) }
@@ -86,7 +153,15 @@ class ReviewModeTest {
     @Test fun standardEditorSendsDraftExactlyOnceWithOptionalEnter() {
         val output = mutableListOf<ByteArray>()
         val emulator = TerminalEmulatorFactory.create(initialRows = 10, initialCols = 40, onKeyboardInput = { output.add(it) }) as TerminalEmulatorImpl
-        rule.setContent { TerminalWithAccessibility(emulator, keyboardEnabled = true, showSoftKeyboard = false, forceAccessibilityEnabled = true) }
+        rule.setContent {
+            TerminalWithAccessibility(
+                emulator,
+                keyboardEnabled = true,
+                showSoftKeyboard = false,
+                forceAccessibilityEnabled = false,
+                accessibilityOptions = TerminalAccessibilityOptions(showControls = true),
+            )
+        }
         rule.onNodeWithText("Compose command").performClick()
         rule.onNodeWithText("Command").performTextInput("echo hello")
         rule.runOnIdle { assertTrue(output.isEmpty()) }

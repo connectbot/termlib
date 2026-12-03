@@ -201,17 +201,22 @@ package org.connectbot.terminal {
     ctor public TerminalAccessibilityOptions();
     ctor public TerminalAccessibilityOptions(optional boolean announceOutput, optional boolean announceCursor);
     ctor public TerminalAccessibilityOptions(optional boolean announceOutput, optional boolean announceCursor, optional boolean requestInitialFocus);
+    ctor public TerminalAccessibilityOptions(optional boolean announceOutput, optional boolean announceCursor, optional boolean requestInitialFocus, optional boolean showControls);
     method public boolean component1();
     method public boolean component2();
     method public boolean component3();
+    method public boolean component4();
     method public org.connectbot.terminal.TerminalAccessibilityOptions copy(optional boolean announceOutput, optional boolean announceCursor);
     method public org.connectbot.terminal.TerminalAccessibilityOptions copy(optional boolean announceOutput, optional boolean announceCursor, optional boolean requestInitialFocus);
+    method public org.connectbot.terminal.TerminalAccessibilityOptions copy(optional boolean announceOutput, optional boolean announceCursor, optional boolean requestInitialFocus, optional boolean showControls);
     method @InaccessibleFromKotlin public boolean getAnnounceCursor();
     method @InaccessibleFromKotlin public boolean getAnnounceOutput();
     method @InaccessibleFromKotlin public boolean getRequestInitialFocus();
+    method @InaccessibleFromKotlin public boolean getShowControls();
     property public boolean announceCursor;
     property public boolean announceOutput;
     property public boolean requestInitialFocus;
+    property public boolean showControls;
   }
 
   public final class TerminalAccessibilityState {

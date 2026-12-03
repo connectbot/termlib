@@ -108,6 +108,7 @@ internal class TerminalAccessibilityView(context: Context, val review: TerminalR
     private var metricsReady = false
     var charWidth = 1f
     var charHeight = 1f
+    var onMoveSearchMatch: ((Int) -> Unit)? = null
     var onSearch: () -> Unit = {}
     var onCompose: (() -> Unit)? = null
     var onMessage: (String) -> Unit = {}
@@ -469,6 +470,11 @@ internal class TerminalAccessibilityView(context: Context, val review: TerminalR
                     return true
                 }
 
+                R.id.terminal_a11y_previous_match, R.id.terminal_a11y_next_match -> {
+                    onMoveSearchMatch?.invoke(if (action == R.id.terminal_a11y_next_match) 1 else -1) ?: return false
+                    return true
+                }
+
                 R.id.terminal_a11y_compose -> {
                     onCompose?.invoke() ?: return false
                     return true
@@ -647,6 +653,10 @@ internal class TerminalAccessibilityView(context: Context, val review: TerminalR
         }
         add(R.id.terminal_a11y_input, R.string.terminal_a11y_input)
         add(R.id.terminal_a11y_search, R.string.terminal_a11y_search)
+        if (onMoveSearchMatch != null && review.isReviewing) {
+            add(R.id.terminal_a11y_previous_match, R.string.terminal_a11y_previous_match)
+            add(R.id.terminal_a11y_next_match, R.string.terminal_a11y_next_match)
+        }
         add(R.id.terminal_a11y_previous_line, R.string.terminal_a11y_previous_line)
         add(R.id.terminal_a11y_next_line, R.string.terminal_a11y_next_line)
         add(R.id.terminal_a11y_start_line, R.string.terminal_a11y_start_line)

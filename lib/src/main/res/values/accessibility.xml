@@ -77,6 +77,8 @@
     <item name="terminal_a11y_resume" type="id" />
     <item name="terminal_a11y_input" type="id" />
     <item name="terminal_a11y_search" type="id" />
+    <item name="terminal_a11y_previous_match" type="id" />
+    <item name="terminal_a11y_next_match" type="id" />
     <item name="terminal_a11y_compose" type="id" />
     <item name="terminal_a11y_copy_line" type="id" />
     <item name="terminal_a11y_last_output" type="id" />
