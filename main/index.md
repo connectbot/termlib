@@ -83,9 +83,9 @@ Keyboard → TerminalEmulator.dispatchKey() → libvterm → onKeyboardInput() �
 <!-- BEGIN DOCS API CHANGES -->
 ## New and changed APIs
 
-Changes since 0.3.16.
+Changes since 0.4.0.
 
-[Compare source versions](https://github.com/connectbot/termlib/compare/0.3.16...beddf8e0c985051147894fbe266101da7e6bac60)
+[Compare source versions](https://github.com/connectbot/termlib/compare/0.4.0...7368c0e250ee5a84bbc5f83a4608fbc83976c2b0)
 
 ### Terminal
 
