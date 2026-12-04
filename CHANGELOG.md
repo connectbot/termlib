@@ -6,6 +6,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 <!-- Add user-facing changes here; use ## [version] headings when releasing. -->
 
+## [0.4.0][0.4.0]
+
+### Fixed
+- Detect URLs that wrap within panes drawn with ASCII or Unicode box characters
+
 ## [0.3.15][0.3.15]
 
 ### Fixed
@@ -78,6 +83,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - Update AndroidX Core from 1.19.0 to 1.19.1
 
 
+[0.4.0]: https://github.com/connectbot/termlib/compare/0.3.16...0.4.0
 [0.3.15]: https://github.com/connectbot/termlib/compare/0.3.14...0.3.15
 [0.3.14]: https://github.com/connectbot/termlib/compare/0.3.13...0.3.14
 [0.3.13]: https://github.com/connectbot/termlib/compare/0.3.12...0.3.13
