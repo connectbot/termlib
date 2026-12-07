@@ -84,6 +84,7 @@ public:
 
     // Keyboard input - generates escape sequences
     bool dispatchKey(int modifiers, int key);
+    bool dispatchScroll(int row, int col, int steps);
     void paste(JNIEnv* env, jbyteArray data);
     bool dispatchCharacter(int modifiers, int codepoint);
 

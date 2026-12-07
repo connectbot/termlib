@@ -18,6 +18,7 @@
 #include "libvterm/src/compact-screen.h"
 
 #include <cstring>
+#include <cstdlib>
 #include <algorithm>
 #include <limits>
 #include <new>
@@ -418,6 +419,18 @@ void Terminal::paste(JNIEnv* env, jbyteArray data) {
         offset += count;
     }
     vterm_keyboard_end_paste(mVt);
+}
+
+bool Terminal::dispatchScroll(int row, int col, int steps) {
+    std::scoped_lock lock(mLock);
+    if (!mVt) return false;
+    row = std::clamp(row, 0, mRows - 1);
+    col = std::clamp(col, 0, mCols - 1);
+    steps = std::clamp(steps, -50, 50);
+    vterm_mouse_move(mVt, row, col, VTERM_MOD_NONE);
+    for (int i = 0; i < std::abs(steps); ++i)
+        vterm_mouse_button(mVt, steps > 0 ? 4 : 5, true, VTERM_MOD_NONE);
+    return true;
 }
 
 bool Terminal::dispatchKey(int modifiers, int key) {
@@ -1134,6 +1147,14 @@ Java_org_connectbot_terminal_TerminalNative_nativeResize(JNIEnv* env, jobject /*
         return -1;
     }
     return term->resize(rows, cols);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_org_connectbot_terminal_TerminalNative_nativeDispatchScroll(JNIEnv* env, jobject /* thiz */,
+        jlong ptr, jobject callbacks, jint row, jint col, jint steps) {
+    auto* term = reinterpret_cast<Terminal*>(ptr);
+    Terminal::CallbackScope scope(*term, env, callbacks);
+    return term->dispatchScroll(row, col, steps);
 }
 
 JNIEXPORT jboolean JNICALL
