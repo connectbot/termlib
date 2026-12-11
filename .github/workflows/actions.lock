@@ -19,7 +19,7 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'actions/upload-pages-artifact@v5.0.0'
         - 'android-actions/setup-android@v4.0.4'
-        - 'connectbot/actions@v0.2.2'
+        - 'connectbot/actions@v0.2.3'
         - 'gradle/actions@v6.4.1'
     '.github/workflows/release.yml': []
 dependencies:
@@ -75,9 +75,9 @@ dependencies:
         commit: 'sha1-be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd'
         owner_id: 69522701
         repo_id: 286780795
-    'connectbot/actions@v0.2.2':
-        ref: 'v0.2.2'
-        commit: 'sha1-cc0b592a30eec76cc6c1e7c969cd70658b77a966'
+    'connectbot/actions@v0.2.3':
+        ref: 'v0.2.3'
+        commit: 'sha1-9fd64e1a59fc9499e0c509c8f0114bf885d0c4bd'
         owner_id: 5605419
         repo_id: 1369420724
         uses:
