@@ -9,7 +9,7 @@ workflows:
         - 'actions/setup-java@v6.3.0'
         - 'actions/upload-artifact@v7.0.2'
         - 'android-actions/setup-android@v4.0.4'
-        - 'gradle/actions@v6.4.1'
+        - 'gradle/actions@v6.5.0'
         - 'softprops/action-gh-release@v3.0.6'
     '.github/workflows/docs.yml':
         - 'actions/checkout@v7.0.1'
@@ -20,7 +20,7 @@ workflows:
         - 'actions/upload-pages-artifact@v5.0.0'
         - 'android-actions/setup-android@v4.0.4'
         - 'connectbot/actions@v0.2.3'
-        - 'gradle/actions@v6.4.1'
+        - 'gradle/actions@v6.5.0'
     '.github/workflows/release.yml': []
 dependencies:
     'actions/checkout@v7.0.1':
@@ -82,9 +82,9 @@ dependencies:
         repo_id: 1369420724
         uses:
             - 'actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0'
-    'gradle/actions@v6.4.1':
-        ref: 'v6.4.1'
-        commit: 'sha1-8da46b539cd8fe6ab27ca75128919a18d757604c'
+    'gradle/actions@v6.5.0':
+        ref: 'v6.5.0'
+        commit: 'sha1-e8fca55a592a1b6a1217db26eec54c8faaf5aceb'
         owner_id: 124156
         repo_id: 743626948
     'softprops/action-gh-release@v3.0.6':
