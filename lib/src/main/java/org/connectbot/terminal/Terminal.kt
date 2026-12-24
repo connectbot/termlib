@@ -319,6 +319,7 @@ private const val DOUBLE_UNDERLINE_SPACING = 2f
  * @param accessibilityOptions Preferences for feedback, initial accessibility focus, and visible review controls.
  * @param onAccessibilityControllerAvailable Receives main-thread controls for frozen output review.
  * @param accessibilityState Optional session-owned review state retained across terminal views.
+ * @param selectionMenuActions Optional custom actions displayed inside the floating text selection overflow menu.
  */
 @Composable
 fun Terminal(
@@ -351,6 +352,7 @@ fun Terminal(
     accessibilityOptions: TerminalAccessibilityOptions = TerminalAccessibilityOptions(),
     onAccessibilityControllerAvailable: ((TerminalAccessibilityController) -> Unit)? = null,
     accessibilityState: TerminalAccessibilityState? = null,
+    selectionMenuActions: List<SelectionMenuAction> = emptyList(),
 ) {
     if (LocalInspectionMode.current) {
         TerminalPreview(modifier, backgroundColor, foregroundColor)
@@ -388,6 +390,74 @@ fun Terminal(
         accessibilityOptions = accessibilityOptions,
         onAccessibilityControllerAvailable = onAccessibilityControllerAvailable,
         accessibilityState = accessibilityState,
+        selectionMenuActions = selectionMenuActions,
+    )
+}
+
+@Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+@Composable
+fun Terminal(
+    terminalEmulator: TerminalEmulator,
+    modifier: Modifier = Modifier,
+    typeface: Typeface = Typeface.MONOSPACE,
+    initialFontSize: TextUnit = 11.sp,
+    minFontSize: TextUnit = 6.sp,
+    maxFontSize: TextUnit = 30.sp,
+    backgroundColor: Color = Color.Black,
+    foregroundColor: Color = Color.White,
+    selectionBackgroundColor: Color = Color.Unspecified,
+    selectionForegroundColor: Color = Color.Unspecified,
+    keyboardEnabled: Boolean = false,
+    showSoftKeyboard: Boolean = true,
+    focusRequester: FocusRequester = remember { FocusRequester() },
+    onTerminalTap: () -> Unit = {},
+    onImeVisibilityChanged: (Boolean) -> Unit = {},
+    forcedSize: Pair<Int, Int>? = null,
+    modifierManager: ModifierManager? = null,
+    onSelectionControllerAvailable: ((SelectionController) -> Unit)? = null,
+    onHyperlinkClick: (String) -> Unit = {},
+    onComposeControllerAvailable: ((ComposeController) -> Unit)? = null,
+    onPasteRequest: (() -> Unit)? = null,
+    rightAltMode: RightAltMode = RightAltMode.CharacterModifier,
+    delKeyMode: DelKeyMode = DelKeyMode.Delete,
+    onInterceptKey: ((ComposeKeyEvent) -> Boolean)? = null,
+    resizeSuspended: Boolean = false,
+    onPageGesture: ((Int) -> Unit)? = null,
+    accessibilityOptions: TerminalAccessibilityOptions = TerminalAccessibilityOptions(),
+    onAccessibilityControllerAvailable: ((TerminalAccessibilityController) -> Unit)? = null,
+    accessibilityState: TerminalAccessibilityState? = null,
+) {
+    Terminal(
+        terminalEmulator = terminalEmulator,
+        modifier = modifier,
+        typeface = typeface,
+        initialFontSize = initialFontSize,
+        minFontSize = minFontSize,
+        maxFontSize = maxFontSize,
+        backgroundColor = backgroundColor,
+        foregroundColor = foregroundColor,
+        selectionBackgroundColor = selectionBackgroundColor,
+        selectionForegroundColor = selectionForegroundColor,
+        keyboardEnabled = keyboardEnabled,
+        showSoftKeyboard = showSoftKeyboard,
+        focusRequester = focusRequester,
+        onTerminalTap = onTerminalTap,
+        onImeVisibilityChanged = onImeVisibilityChanged,
+        forcedSize = forcedSize,
+        modifierManager = modifierManager,
+        onSelectionControllerAvailable = onSelectionControllerAvailable,
+        onHyperlinkClick = onHyperlinkClick,
+        onComposeControllerAvailable = onComposeControllerAvailable,
+        onPasteRequest = onPasteRequest,
+        rightAltMode = rightAltMode,
+        delKeyMode = delKeyMode,
+        onInterceptKey = onInterceptKey,
+        resizeSuspended = resizeSuspended,
+        onPageGesture = onPageGesture,
+        accessibilityOptions = accessibilityOptions,
+        onAccessibilityControllerAvailable = onAccessibilityControllerAvailable,
+        accessibilityState = accessibilityState,
+        selectionMenuActions = emptyList(),
     )
 }
 
@@ -492,6 +562,7 @@ internal fun TerminalWithAccessibility(
     accessibilityOptions: TerminalAccessibilityOptions = TerminalAccessibilityOptions(),
     onAccessibilityControllerAvailable: ((TerminalAccessibilityController) -> Unit)? = null,
     accessibilityState: TerminalAccessibilityState? = null,
+    selectionMenuActions: List<SelectionMenuAction> = emptyList(),
 ) {
     if (terminalEmulator !is TerminalEmulatorImpl) {
         Box(
@@ -2051,6 +2122,22 @@ internal fun TerminalWithAccessibility(
                                             selectionManager.clearSelection()
                                             onPasteRequest()
                                             overflowMenuExpanded = false
+                                        },
+                                    )
+                                }
+                                selectionMenuActions.forEach { action ->
+                                    DropdownMenuItem(
+                                        text = { Text(action.label) },
+                                        onClick = {
+                                            val selectedText = selectionManager.getSelectedText(
+                                                screenState.snapshot,
+                                                screenState.scrollbackPosition,
+                                            )
+                                            if (action.clearSelection) {
+                                                selectionManager.clearSelection()
+                                            }
+                                            overflowMenuExpanded = false
+                                            action.onClick(selectedText)
                                         },
                                     )
                                 }
