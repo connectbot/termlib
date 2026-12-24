@@ -168,6 +168,20 @@ package org.connectbot.terminal {
     property public abstract boolean isSelectionActive;
   }
 
+  public final class SelectionMenuAction {
+    ctor public SelectionMenuAction(String label, optional boolean clearSelection, kotlin.jvm.functions.Function1<? super java.lang.String,kotlin.Unit> onClick);
+    method public String component1();
+    method public boolean component2();
+    method public kotlin.jvm.functions.Function1<java.lang.String,kotlin.Unit> component3();
+    method public org.connectbot.terminal.SelectionMenuAction copy(optional String label, optional boolean clearSelection, optional kotlin.jvm.functions.Function1<? super java.lang.String,kotlin.Unit> onClick);
+    method @InaccessibleFromKotlin public boolean getClearSelection();
+    method @InaccessibleFromKotlin public String getLabel();
+    method @InaccessibleFromKotlin public kotlin.jvm.functions.Function1<java.lang.String,kotlin.Unit> getOnClick();
+    property public boolean clearSelection;
+    property public String label;
+    property public kotlin.jvm.functions.Function1<java.lang.String,kotlin.Unit> onClick;
+  }
+
   public abstract sealed exhaustive class SelectionMode {
   }
 
@@ -279,7 +293,7 @@ package org.connectbot.terminal {
   }
 
   public final class TerminalKt {
-    method @KotlinOnly @androidx.compose.runtime.Composable public static void Terminal(org.connectbot.terminal.TerminalEmulator terminalEmulator, optional androidx.compose.ui.Modifier modifier, optional android.graphics.Typeface typeface, optional androidx.compose.ui.unit.TextUnit initialFontSize, optional androidx.compose.ui.unit.TextUnit minFontSize, optional androidx.compose.ui.unit.TextUnit maxFontSize, optional androidx.compose.ui.graphics.Color backgroundColor, optional androidx.compose.ui.graphics.Color foregroundColor, optional androidx.compose.ui.graphics.Color selectionBackgroundColor, optional androidx.compose.ui.graphics.Color selectionForegroundColor, optional boolean keyboardEnabled, optional boolean showSoftKeyboard, optional androidx.compose.ui.focus.FocusRequester focusRequester, optional kotlin.jvm.functions.Function0<kotlin.Unit> onTerminalTap, optional kotlin.jvm.functions.Function1<java.lang.Boolean,kotlin.Unit> onImeVisibilityChanged, optional kotlin.Pair<java.lang.Integer,java.lang.Integer>? forcedSize, optional org.connectbot.terminal.ModifierManager? modifierManager, optional kotlin.jvm.functions.Function1<org.connectbot.terminal.SelectionController,kotlin.Unit>? onSelectionControllerAvailable, optional kotlin.jvm.functions.Function1<java.lang.String,kotlin.Unit> onHyperlinkClick, optional kotlin.jvm.functions.Function1<org.connectbot.terminal.ComposeController,kotlin.Unit>? onComposeControllerAvailable, optional kotlin.jvm.functions.Function0<kotlin.Unit>? onPasteRequest, optional org.connectbot.terminal.RightAltMode rightAltMode, optional org.connectbot.terminal.DelKeyMode delKeyMode, optional kotlin.jvm.functions.Function1<androidx.compose.ui.input.key.KeyEvent,java.lang.Boolean>? onInterceptKey, optional boolean resizeSuspended, optional kotlin.jvm.functions.Function1<java.lang.Integer,kotlin.Unit>? onPageGesture, optional org.connectbot.terminal.TerminalAccessibilityOptions accessibilityOptions, optional kotlin.jvm.functions.Function1<org.connectbot.terminal.TerminalAccessibilityController,kotlin.Unit>? onAccessibilityControllerAvailable, optional org.connectbot.terminal.TerminalAccessibilityState? accessibilityState);
+    method @KotlinOnly @androidx.compose.runtime.Composable public static void Terminal(org.connectbot.terminal.TerminalEmulator terminalEmulator, optional androidx.compose.ui.Modifier modifier, optional android.graphics.Typeface typeface, optional androidx.compose.ui.unit.TextUnit initialFontSize, optional androidx.compose.ui.unit.TextUnit minFontSize, optional androidx.compose.ui.unit.TextUnit maxFontSize, optional androidx.compose.ui.graphics.Color backgroundColor, optional androidx.compose.ui.graphics.Color foregroundColor, optional androidx.compose.ui.graphics.Color selectionBackgroundColor, optional androidx.compose.ui.graphics.Color selectionForegroundColor, optional boolean keyboardEnabled, optional boolean showSoftKeyboard, optional androidx.compose.ui.focus.FocusRequester focusRequester, optional kotlin.jvm.functions.Function0<kotlin.Unit> onTerminalTap, optional kotlin.jvm.functions.Function1<java.lang.Boolean,kotlin.Unit> onImeVisibilityChanged, optional kotlin.Pair<java.lang.Integer,java.lang.Integer>? forcedSize, optional org.connectbot.terminal.ModifierManager? modifierManager, optional kotlin.jvm.functions.Function1<org.connectbot.terminal.SelectionController,kotlin.Unit>? onSelectionControllerAvailable, optional kotlin.jvm.functions.Function1<java.lang.String,kotlin.Unit> onHyperlinkClick, optional kotlin.jvm.functions.Function1<org.connectbot.terminal.ComposeController,kotlin.Unit>? onComposeControllerAvailable, optional kotlin.jvm.functions.Function0<kotlin.Unit>? onPasteRequest, optional org.connectbot.terminal.RightAltMode rightAltMode, optional org.connectbot.terminal.DelKeyMode delKeyMode, optional kotlin.jvm.functions.Function1<androidx.compose.ui.input.key.KeyEvent,java.lang.Boolean>? onInterceptKey, optional boolean resizeSuspended, optional kotlin.jvm.functions.Function1<java.lang.Integer,kotlin.Unit>? onPageGesture, optional org.connectbot.terminal.TerminalAccessibilityOptions accessibilityOptions, optional kotlin.jvm.functions.Function1<org.connectbot.terminal.TerminalAccessibilityController,kotlin.Unit>? onAccessibilityControllerAvailable, optional org.connectbot.terminal.TerminalAccessibilityState? accessibilityState, optional java.util.List<org.connectbot.terminal.SelectionMenuAction> selectionMenuActions);
   }
 
   public final class TerminalUrl {
@@ -412,3 +426,4 @@ package org.connectbot.terminal {
   }
 
 }
+
