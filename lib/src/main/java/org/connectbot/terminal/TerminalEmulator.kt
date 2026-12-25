@@ -534,6 +534,12 @@ internal class TerminalEmulatorImpl(
 
     @Volatile private var isAltScreenActive = false
 
+    @Volatile internal var mouseReporting = false
+        private set
+
+    @Volatile internal var alternateScroll = true
+        private set
+
     private val scrollback = ScrollbackHistory(limit = 1000)
 
     // Fixed-capacity direct scratch, independent of screen dimensions.
@@ -670,9 +676,18 @@ internal class TerminalEmulatorImpl(
         postCallback { onResize?.invoke(resized) }
     }
 
-    /**
-     * Dispatch a key event to the terminal.
-     */
+    /** Send wheel steps at a zero-based terminal cell. Positive steps scroll up. */
+    internal fun dispatchScroll(row: Int, col: Int, steps: Int) {
+        checkNotClosed()
+        commands.call {
+            synchronized(damageLock) {
+                checkNotClosed()
+                terminalNative.dispatchScroll(row, col, steps)
+            }
+        }
+    }
+
+    /** Dispatch a key event to the terminal. */
     override fun dispatchKey(modifiers: Int, key: Int) {
         checkNotClosed()
         commands.call {
@@ -870,6 +885,9 @@ internal class TerminalEmulatorImpl(
 
                 is TerminalProperty.BoolValue -> {
                     when (prop) {
+                        // VTERM_PROP_ALTSCROLL (DEC 1007).
+                        10 -> alternateScroll = value.value
+
                         // Property 1 is VTERM_PROP_CURSORVISIBLE (from vterm.h line 254)
                         1 -> {
                             cursorVisible = value.value
@@ -892,6 +910,8 @@ internal class TerminalEmulatorImpl(
                 }
 
                 is TerminalProperty.IntValue -> {
+                    // VTERM_PROP_MOUSE.
+                    if (prop == 8) mouseReporting = value.value != 0
                     // Property 7 is VTERM_PROP_CURSORSHAPE.
                     if (prop == 7) {
                         cursorShape = when (value.value) {

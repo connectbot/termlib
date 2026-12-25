@@ -98,6 +98,8 @@ internal class TerminalNative(callbacks: TerminalCallbacks) : AutoCloseable {
         return withNative { nativeResize(nativePtr, checkNotNull(callbacks), rows, cols) }
     }
 
+    fun dispatchScroll(row: Int, col: Int, steps: Int): Boolean = withNative { nativeDispatchScroll(nativePtr, checkNotNull(callbacks), row, col, steps) }
+
     /**
      * Dispatch a keyboard key event to the terminal.
      * This generates appropriate escape sequences via onKeyboardInput() callback.
@@ -206,6 +208,7 @@ internal class TerminalNative(callbacks: TerminalCallbacks) : AutoCloseable {
     private external fun nativeWriteInputBuffer(ptr: Long, callbacks: TerminalCallbacks, buffer: ByteBuffer, length: Int): Int
     private external fun nativeWriteInputArray(ptr: Long, callbacks: TerminalCallbacks, data: ByteArray, offset: Int, length: Int): Int
     private external fun nativeResize(ptr: Long, callbacks: TerminalCallbacks, rows: Int, cols: Int): Int
+    private external fun nativeDispatchScroll(ptr: Long, callbacks: TerminalCallbacks, row: Int, col: Int, steps: Int): Boolean
     private external fun nativeDispatchKey(ptr: Long, callbacks: TerminalCallbacks, modifiers: Int, key: Int): Boolean
     private external fun nativeDispatchCharacter(ptr: Long, callbacks: TerminalCallbacks, modifiers: Int, character: Int): Boolean
     private external fun nativePaste(ptr: Long, callbacks: TerminalCallbacks, data: ByteArray)

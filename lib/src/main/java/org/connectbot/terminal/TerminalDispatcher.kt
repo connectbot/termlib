@@ -69,6 +69,9 @@ internal class QueuedTerminal(private val terminal: TerminalEmulatorImpl) : Term
     fun text(modifiers: Int, value: String, normalizeNewlines: Boolean) {
         terminal.enqueueCommand { terminal.batchOutput { dispatchText(terminal, modifiers, value, normalizeNewlines) } }
     }
+    fun dispatchScroll(row: Int, col: Int, steps: Int) {
+        terminal.enqueueCommand { terminal.dispatchScroll(row, col, steps) }
+    }
     override fun dispatchKey(modifiers: Int, key: Int) {
         terminal.enqueueCommand { terminal.dispatchKey(modifiers, key) }
     }

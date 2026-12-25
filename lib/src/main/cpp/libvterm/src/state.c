@@ -830,6 +830,10 @@ static void set_dec_mode(VTermState *state, int num, int val)
     state->mouse_protocol = val ? MOUSE_SGR : MOUSE_X10;
     break;
 
+  case 1007:
+    settermprop_bool(state, VTERM_PROP_ALTSCROLL, val);
+    break;
+
   case 1015:
     state->mouse_protocol = val ? MOUSE_RXVT : MOUSE_X10;
     break;
@@ -912,6 +916,10 @@ static void request_dec_mode(VTermState *state, int num)
 
     case 1006:
       reply = state->mouse_protocol == MOUSE_SGR;
+      break;
+
+    case 1007:
+      reply = state->mode.alt_scroll;
       break;
 
     case 1015:
@@ -2134,6 +2142,7 @@ void vterm_state_reset(VTermState *state, int hard)
   state->mode.leftrightmargin = 0;
   state->mode.bracketpaste    = 0;
   state->mode.report_focus    = 0;
+  state->mode.alt_scroll      = 1;
 
   state->mouse_flags = 0;
 
@@ -2170,6 +2179,8 @@ void vterm_state_reset(VTermState *state, int hard)
   state->protected_cell = 0;
 
   // Initialise the props
+  settermprop_int(state, VTERM_PROP_MOUSE, VTERM_PROP_MOUSE_NONE);
+  settermprop_bool(state, VTERM_PROP_ALTSCROLL, 1);
   settermprop_bool(state, VTERM_PROP_CURSORVISIBLE, 1);
   settermprop_bool(state, VTERM_PROP_CURSORBLINK,   1);
   settermprop_int (state, VTERM_PROP_CURSORSHAPE,   VTERM_PROP_CURSORSHAPE_BLOCK);
@@ -2280,6 +2291,9 @@ int vterm_state_set_termprop(VTermState *state, VTermProp prop, VTermValue *val)
     return 1;
   case VTERM_PROP_FOCUSREPORT:
     state->mode.report_focus = val->boolean;
+    return 1;
+  case VTERM_PROP_ALTSCROLL:
+    state->mode.alt_scroll = val->boolean;
     return 1;
 
   case VTERM_N_PROPS:
