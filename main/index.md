@@ -83,34 +83,11 @@ Keyboard → TerminalEmulator.dispatchKey() → libvterm → onKeyboardInput() �
 <!-- BEGIN DOCS API CHANGES -->
 ## New and changed APIs
 
-Changes since 0.4.0.
+Changes since 0.5.0.
 
-[Compare source versions](https://github.com/connectbot/termlib/compare/0.4.0...bf02f0182133c0fbace6f457c3a81f87f7474f11)
+[Compare source versions](https://github.com/connectbot/termlib/compare/0.5.0...49c8e3b14510c08ed7aead5efc52513e0162eea0)
 
 ### Terminal
 
 No public API signature changes.
-
-### Release notes
-
-### Security
-- Ask keyboards to disable personalized learning in both normal and compose modes.
-
-
-### Added
-- Hosts can configure the scrollback limit and default cursor shape, color, and blinking through `TerminalEmulatorFactory.create`.
-
-### Fixed
-- OSC 8 links retain their tap targets across newlines, wrapping, and cursor jumps inside panes.
-
-[0.4.0]: https://github.com/connectbot/termlib/compare/0.3.16...0.4.0
-[0.3.15]: https://github.com/connectbot/termlib/compare/0.3.14...0.3.15
-[0.3.14]: https://github.com/connectbot/termlib/compare/0.3.13...0.3.14
-[0.3.13]: https://github.com/connectbot/termlib/compare/0.3.12...0.3.13
-[0.3.12]: https://github.com/connectbot/termlib/compare/0.3.11...0.3.12
-[0.3.11]: https://github.com/connectbot/termlib/compare/0.3.10...0.3.11
-[0.3.10]: https://github.com/connectbot/termlib/compare/0.3.9...0.3.10
-[0.3.9]: https://github.com/connectbot/termlib/compare/0.3.8...0.3.9
-
-[View changelog](https://github.com/connectbot/termlib/blob/bf02f0182133c0fbace6f457c3a81f87f7474f11/CHANGELOG.md)
 <!-- END DOCS API CHANGES -->
