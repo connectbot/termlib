@@ -84,6 +84,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -1752,19 +1753,20 @@ internal fun TerminalWithAccessibility(
                         val cursorLine = if (cursorVisible) screenState.getVisibleLine(snapshot.cursorRow) else null
                         val cursorCol = cursorLine?.let { cursorLeadColumn(it, snapshot.cursorCol) } ?: 0
                         val visualCol = if (cursorVisible) textPaint.visualColumn(screenState, snapshot.cursorRow, cursorCol, baseCharWidth) else 0
-                        if (cursorLine != null) {
-                            terminalInversion.cursor(
-                                cursorBounds(
-                                    snapshot.cursorRow,
-                                    visualCol,
-                                    cursorLine.cells.width(cursorCol).coerceAtLeast(1),
-                                    baseCharWidth,
-                                    baseCharHeight,
-                                    snapshot.cursorShape,
-                                    textPaint.resolvedRtl(screenState, snapshot.cursorRow, cursorCol, baseCharWidth),
-                                ),
+                        val cursorRect = if (cursorLine != null) {
+                            cursorBounds(
+                                snapshot.cursorRow,
+                                visualCol,
+                                cursorLine.cells.width(cursorCol).coerceAtLeast(1),
+                                baseCharWidth,
+                                baseCharHeight,
+                                snapshot.cursorShape,
+                                textPaint.resolvedRtl(screenState, snapshot.cursorRow, cursorCol, baseCharWidth),
                             )
+                        } else {
+                            null
                         }
+                        if (cursorRect != null && snapshot.cursorColor == Color.Unspecified) terminalInversion.cursor(cursorRect)
                         terminalInversion.draw(drawContext.canvas.nativeCanvas) {
                             drawContent()
                             if (cursorLine != null && composeController.pendingDeadChar != 0) {
@@ -1793,9 +1795,13 @@ internal fun TerminalWithAccessibility(
                                 )
                             }
                         }
+                        if (cursorRect != null && snapshot.cursorColor != Color.Unspecified && snapshot.cursorShape != CursorShape.BLOCK) {
+                            drawRect(snapshot.cursorColor, Offset(cursorRect.left, cursorRect.top), Size(cursorRect.width(), cursorRect.height()))
+                        }
                     }.graphicsLayer { }, // Record the rows once for both cursor inversion passes.
                 ) {
                     TerminalRows(
+                        cursorPhaseVisible = { cursorBlinkVisible },
                         screenState = screenState,
                         charWidth = baseCharWidth,
                         charHeight = baseCharHeight,
@@ -2113,6 +2119,7 @@ internal fun TerminalWithAccessibility(
  */
 @Composable
 private fun TerminalRows(
+    cursorPhaseVisible: () -> Boolean,
     screenState: TerminalScreenState,
     charWidth: Float,
     charHeight: Float,
@@ -2127,16 +2134,31 @@ private fun TerminalRows(
     selectionForegroundColor: Color,
 ) {
     val rowCount by remember(screenState) { derivedStateOf { screenState.snapshot.rows } }
+    val blockCursor by remember(screenState, cursorPhaseVisible) {
+        derivedStateOf {
+            val s = screenState.snapshot
+            if (s.cursorColor != Color.Unspecified && s.cursorShape == CursorShape.BLOCK && s.cursorVisible &&
+                screenState.scrollbackPosition == 0 && s.cursorRow in s.lines.indices && s.cursorCol in 0 until s.cols && cursorPhaseVisible()
+            ) {
+                Triple(s.cursorRow, cursorLeadColumn(s.lines[s.cursorRow], s.cursorCol), s.cursorColor)
+            } else {
+                null
+            }
+        }
+    }
     Canvas(Modifier.fillMaxSize()) { TerminalFrameTrace.draw(screenState.snapshot) }
     // Every display list covers the viewport, including ink outside its row.
     // Compose re-records changed rows; all backgrounds are below all glyphs.
     for (backgrounds in listOf(true, false)) {
         for (row in 0 until rowCount) {
             val line = remember(screenState, row) { derivedStateOf { screenState.getVisibleLine(row) } }
+            val cursor by remember(screenState, row, cursorPhaseVisible) { derivedStateOf { blockCursor?.takeIf { it.first == row } } }
             key(backgrounds, row) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     drawLine(
                         line = line.value,
+                        blockCursorCol = cursor?.second ?: -1,
+                        blockCursorColor = cursor?.third ?: Color.Unspecified,
                         aboveLine = if (row > 0) screenState.getVisibleLine(row - 1) else null,
                         belowLine = if (row + 1 < rowCount) screenState.getVisibleLine(row + 1) else null,
                         row = row, charWidth = charWidth,
@@ -2177,6 +2199,8 @@ internal fun DrawScope.drawLine(
     belowLine: TerminalLine? = null,
     shapedLine: ShapedLine? = null,
     selectionRow: Int = row,
+    blockCursorCol: Int = -1,
+    blockCursorColor: Color = Color.Unspecified,
 ) {
     // Standalone callers need the same final-pixel effect as a complete terminal.
     if (backgroundsOnly == null) {
@@ -2186,7 +2210,7 @@ internal fun DrawScope.drawLine(
                     line, row, charWidth, charHeight, charBaseline, textPaint, underlinePaint,
                     defaultFg, defaultBg, selectionManager, autoDetectUrls, detectedUrls,
                     selectionBackgroundColor, selectionForegroundColor, backgrounds, aboveLine, belowLine,
-                    shapedLine, selectionRow,
+                    shapedLine, selectionRow, blockCursorCol, blockCursorColor,
                 )
             }
         }
@@ -2232,7 +2256,9 @@ internal fun DrawScope.drawLine(
             val selected = activeSelection?.let {
                 it.isCellSelected(selectionRow, col, line) || (width == 2 && it.isCellSelected(selectionRow, col + 1, line))
             } == true
-            val color = if (selected) {
+            val color = if (col == blockCursorCol) {
+                blockCursorColor
+            } else if (selected) {
                 selectionBackgroundColor.takeUnless { it == Color.Unspecified } ?: Color(0xFFB3D7FF)
             } else if (cells.flags(col) and 32 != 0) {
                 cells.foreground(col)
@@ -2240,7 +2266,7 @@ internal fun DrawScope.drawLine(
                 cells.background(col)
             }
             val x = visualCol * charWidth
-            val visible = !behindBackground || selected || cells.flags(col) and 32 != 0 || cells.flags(col) and CellData.DEFAULT_BACKGROUND == 0
+            val visible = !behindBackground || col == blockCursorCol || selected || cells.flags(col) and 32 != 0 || cells.flags(col) and CellData.DEFAULT_BACKGROUND == 0
             if (color != runColor || visible != runVisible) {
                 if (runEnd > runStart && runVisible) drawRect(runColor, Offset(runStart, y), Size(runEnd - runStart, charHeight))
                 runColor = color
@@ -2261,7 +2287,7 @@ internal fun DrawScope.drawLine(
     var paintedArgb = 0
     var paintedStyle = -1
     var boxRenderer: TerminalBoxDrawing? = null
-    val plainForeground = activeSelection == null && detectedUrls == null && !autoDetectUrls && line.semanticSegments.isEmpty()
+    val plainForeground = blockCursorCol < 0 && activeSelection == null && detectedUrls == null && !autoDetectUrls && line.semanticSegments.isEmpty()
     var drawnUntil = 0
     for (col in 0 until cells.size) {
         if (col < drawnUntil) continue
@@ -2275,7 +2301,9 @@ internal fun DrawScope.drawLine(
             it.isCellSelected(selectionRow, col, line) || (width == 2 && it.isCellSelected(selectionRow, col + 1, line))
         } == true
         val reversed = flags and 32 != 0
-        val fg = if (isSelected) {
+        val fg = if (col == blockCursorCol) {
+            if (blockCursorColor.luminance() > 0.179f) Color.Black else Color.White
+        } else if (isSelected) {
             selectionForegroundColor.takeUnless { it == Color.Unspecified } ?: Color.Black
         } else if (reversed) {
             cells.background(col)

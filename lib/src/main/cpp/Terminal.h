@@ -47,7 +47,7 @@ private:
 
 class Terminal {
 public:
-    Terminal(JNIEnv* env, jobject callbacks, int rows = 24, int cols = 80);
+    Terminal(JNIEnv* env, jobject callbacks, int cursorShape, bool cursorBlink, int rows = 24, int cols = 80);
     ~Terminal();
     bool ready() const { return mVt && mVts; }
 

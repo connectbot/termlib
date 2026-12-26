@@ -31,6 +31,28 @@ emulation.
   * URLs
   * Compilation errors
 
+## Scrollback and cursor defaults
+
+```kotlin
+val emulator = TerminalEmulatorFactory.create(
+    maxScrollbackLines = 10_000,
+    cursorStyle = CursorStyle(
+        shape = CursorShape.BAR_LEFT,
+        color = Color.Cyan,
+        blink = false,
+    ),
+)
+```
+
+The default history holds 1,000 rows. Set the limit to zero to disable
+scrollback. Larger limits can use more memory.
+
+The default cursor is a blinking block that inverts the underlying pixels.
+Choose `BLOCK`, `UNDERLINE`, or `BAR_LEFT` and use `Color.Unspecified` for
+inverse video. Remote applications can change the shape and blink with
+DECSCUSR and the color with OSC 12 (`#rrggbb` or `rgb:rr/gg/bb`).
+DECSCUSR 0 restores the host shape and blink. OSC 112 restores the host color.
+
 ## Used libraries
 
 * libvterm by Paul Evans <leonerd@leonerd.org.uk>; MIT licensed

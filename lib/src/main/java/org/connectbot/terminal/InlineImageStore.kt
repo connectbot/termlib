@@ -169,7 +169,11 @@ internal data class ImageFrame(
     }
 }
 
-internal class InlineImageStore(var limits: InlineImageLimits, private val handler: Handler) {
+internal class InlineImageStore(
+    var limits: InlineImageLimits,
+    private val handler: Handler,
+    private val maxScrollbackLines: Int = DEFAULT_SCROLLBACK_LINES,
+) {
     // Published scheduling hint; UI reads this scalar, never the backend asset map.
     var frameUpdatesNeeded by mutableStateOf(false)
         private set
@@ -412,7 +416,7 @@ internal class InlineImageStore(var limits: InlineImageLimits, private val handl
             }
         }
         placements.removeAll { it.iterm && it.coverage.all { row -> row.isEmpty() } }
-        trimHistory(1000)
+        trimHistory(maxScrollbackLines)
     }
 
     @Synchronized

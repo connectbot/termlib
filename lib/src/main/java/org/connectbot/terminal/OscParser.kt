@@ -16,6 +16,7 @@
  */
 package org.connectbot.terminal
 
+import androidx.compose.ui.graphics.Color
 import kotlin.io.encoding.Base64
 
 /**
@@ -66,6 +67,8 @@ internal class OscParser {
 
         data class SetCursorShape(val shape: CursorShape) : Action()
 
+        data class SetCursorColor(val color: Color?) : Action()
+
         /**
          * Action to copy data to the system clipboard via OSC 52.
          *
@@ -107,10 +110,28 @@ internal class OscParser {
     ): List<Action> = when (command) {
         8 -> handleOsc8(payload)
         9 -> handleOsc9(payload)
+        12 -> parseCursorColor(payload)?.let { listOf(Action.SetCursorColor(it)) }.orEmpty()
+        112 -> if (payload.isEmpty()) listOf(Action.SetCursorColor(null)) else emptyList()
         52 -> handleOsc52(payload)
         133 -> handleOsc133(payload, cursorRow, cursorCol, cols)
         1337 -> handleOsc1337(payload, cursorRow, cursorCol, cols)
         else -> emptyList()
+    }
+
+    // X11 color specifications use one to four hex digits per channel.
+    private fun parseCursorColor(payload: String): Color? {
+        if (payload.length !in 4..18) return null
+        val channels = when {
+            payload.startsWith("rgb:") -> payload.drop(4).split('/')
+            payload.startsWith('#') && payload.length % 3 == 1 -> payload.drop(1).chunked(payload.length / 3)
+            else -> return null
+        }
+        if (channels.size != 3) return null
+        val rgb = channels.map {
+            if (it.length !in 1..4 || it.any { digit -> digit.digitToIntOrNull(16) == null }) return null
+            it.toInt(16) * 255 / ((1 shl (it.length * 4)) - 1)
+        }
+        return Color(rgb[0], rgb[1], rgb[2])
     }
 
     /**

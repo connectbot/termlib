@@ -67,6 +67,9 @@ struct VTermState
   int rows;
   int cols;
 
+  int default_cursor_shape;
+  bool default_cursor_blink;
+
   /* Current cursor position */
   VTermPos pos;
 

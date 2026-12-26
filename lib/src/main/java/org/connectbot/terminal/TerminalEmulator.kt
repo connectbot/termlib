@@ -223,6 +223,8 @@ sealed interface TerminalEmulator : AutoCloseable {
     fun getUrls(scope: UrlScanScope = UrlScanScope.CurrentView): List<TerminalUrl>
 }
 
+internal const val DEFAULT_SCROLLBACK_LINES = 1000
+
 class TerminalEmulatorFactory {
     companion object {
         /**
@@ -249,7 +251,10 @@ class TerminalEmulatorFactory {
          *                     the corresponding bright palette color (8–15), matching xterm's
          *                     default boldColors behavior. Defaults to true.
          * @param inlineImages Policy for accepting iTerm2 and Kitty inline images. Defaults to off.
+         * @param maxScrollbackLines Maximum retained history rows. Zero disables scrollback.
+         * @param cursorStyle Default cursor appearance. Applications can override it with escape sequences.
          */
+        @OptIn(ExperimentalVersionOverloading::class)
         fun create(
             looper: Looper = Looper.getMainLooper(),
             initialRows: Int = 24,
@@ -264,6 +269,8 @@ class TerminalEmulatorFactory {
             autoDetectUrls: Boolean = false,
             boldAsBright: Boolean = true,
             inlineImages: InlineImages = InlineImages.Off,
+            @IntroducedAt("0.4.1") maxScrollbackLines: Int = DEFAULT_SCROLLBACK_LINES,
+            @IntroducedAt("0.4.1") cursorStyle: CursorStyle = CursorStyle(),
         ): TerminalEmulator = TerminalEmulatorImpl(
             looper = looper,
             initialRows = initialRows,
@@ -278,6 +285,8 @@ class TerminalEmulatorFactory {
             autoDetectUrls = autoDetectUrls,
             boldAsBright = boldAsBright,
             inlineImages = inlineImages,
+            maxScrollbackLines = maxScrollbackLines,
+            cursorStyle = cursorStyle,
         )
     }
 }
@@ -328,8 +337,14 @@ internal class TerminalEmulatorImpl(
     override val autoDetectUrls: Boolean = false,
     override val boldAsBright: Boolean = true,
     inlineImages: InlineImages = InlineImages.Off,
+    maxScrollbackLines: Int = DEFAULT_SCROLLBACK_LINES,
+    private val cursorStyle: CursorStyle = CursorStyle(),
 ) : TerminalEmulator,
     TerminalCallbacks {
+
+    init {
+        require(maxScrollbackLines >= 0) { "maxScrollbackLines must be non-negative" }
+    }
 
     // Handler for escaping native mutex
     private val handler = Handler(looper)
@@ -380,7 +395,7 @@ internal class TerminalEmulatorImpl(
         is InlineImages.Ask -> policy.limits
     }
 
-    internal val imageStore = InlineImageStore(limits(inlineImages), handler).apply {
+    internal val imageStore = InlineImageStore(limits(inlineImages), handler, maxScrollbackLines).apply {
         rows = initialRows
         cols = initialCols
     }
@@ -492,7 +507,11 @@ internal class TerminalEmulatorImpl(
 
     // StateFlow for reactive state propagation
     private val _snapshot = MutableStateFlow(
-        TerminalSnapshot.empty(initialRows, initialCols, currentDefaultForeground, currentDefaultBackground),
+        TerminalSnapshot.empty(initialRows, initialCols, currentDefaultForeground, currentDefaultBackground).copy(
+            cursorBlink = cursorStyle.blink,
+            cursorShape = cursorStyle.shape,
+            cursorColor = cursorStyle.color,
+        ),
     )
     internal val snapshot: StateFlow<TerminalSnapshot> = _snapshot.asStateFlow()
 
@@ -526,15 +545,16 @@ internal class TerminalEmulatorImpl(
     private var cursorRow = 0
     private var cursorCol = 0
     private var cursorVisible = true
-    private var cursorShape = CursorShape.BLOCK
-    private var cursorBlink = false
+    private var cursorShape = cursorStyle.shape
+    private var cursorBlink = cursorStyle.blink
+    private var cursorColor = cursorStyle.color
 
     // Terminal properties
     private var terminalTitle = ""
 
     @Volatile private var isAltScreenActive = false
 
-    private val scrollback = ScrollbackHistory(limit = 1000)
+    private val scrollback = ScrollbackHistory(limit = maxScrollbackLines)
 
     // Fixed-capacity direct scratch, independent of screen dimensions.
     private val screenTransfer = ScreenTransfer()
@@ -550,7 +570,7 @@ internal class TerminalEmulatorImpl(
     // Native terminal instance - MUST be initialized AFTER damageLock and other state
     private val terminalNativeDelegate = lazy {
         checkNotClosed()
-        val native = TerminalNative(this)
+        val native = TerminalNative(this, cursorStyle)
         try {
             native.apply {
                 resize(initialRows, initialCols)
@@ -910,18 +930,7 @@ internal class TerminalEmulatorImpl(
                 is TerminalProperty.IntValue -> {
                     // Property 7 is VTERM_PROP_CURSORSHAPE.
                     if (prop == 7) {
-                        cursorShape = when (value.value) {
-                            1 -> CursorShape.BLOCK
-
-                            // VTERM_PROP_CURSORSHAPE_BLOCK
-                            2 -> CursorShape.UNDERLINE
-
-                            // VTERM_PROP_CURSORSHAPE_UNDERLINE
-                            3 -> CursorShape.BAR_LEFT
-
-                            // VTERM_PROP_CURSORSHAPE_BAR_LEFT
-                            else -> CursorShape.BLOCK
-                        }
+                        cursorShape = CursorShape.entries.firstOrNull { it.nativeValue == value.value } ?: cursorStyle.shape
                         propertyChanged = true
                     }
                 }
@@ -1069,6 +1078,12 @@ internal class TerminalEmulatorImpl(
 
                     is OscParser.Action.SetCursorShape -> {
                         cursorShape = action.shape
+                        propertyChanged = true
+                        requestProcessPendingUpdatesLocked()
+                    }
+
+                    is OscParser.Action.SetCursorColor -> {
+                        cursorColor = action.color ?: cursorStyle.color
                         propertyChanged = true
                         requestProcessPendingUpdatesLocked()
                     }
@@ -1299,6 +1314,7 @@ internal class TerminalEmulatorImpl(
             cursorCol = cursorCol,
             cursorVisible = cursorVisible,
             cursorShape = cursorShape,
+            cursorColor = cursorColor,
             cursorBlink = cursorBlink,
             terminalTitle = terminalTitle,
             rows = rows,

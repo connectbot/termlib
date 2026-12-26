@@ -33,7 +33,7 @@ import java.nio.ByteBuffer
  * - Callbacks MUST NOT call back into Terminal methods (will deadlock)
  * - Safe to call from multiple threads (serialized by native mutex)
  */
-internal class TerminalNative(callbacks: TerminalCallbacks) : AutoCloseable {
+internal class TerminalNative(callbacks: TerminalCallbacks, cursorStyle: CursorStyle = CursorStyle()) : AutoCloseable {
     private var nativePtr: Long = 0
     private var callbacks: TerminalCallbacks? = callbacks
     private val lifetimeLock = Any()
@@ -51,7 +51,7 @@ internal class TerminalNative(callbacks: TerminalCallbacks) : AutoCloseable {
     }
 
     init {
-        nativePtr = nativeInit(callbacks)
+        nativePtr = nativeInit(callbacks, cursorStyle.shape.nativeValue, cursorStyle.blink)
         if (nativePtr == 0L) {
             throw RuntimeException("Failed to initialize native terminal")
         }
@@ -201,7 +201,7 @@ internal class TerminalNative(callbacks: TerminalCallbacks) : AutoCloseable {
     }
 
     // Native method declarations
-    private external fun nativeInit(callbacks: TerminalCallbacks): Long
+    private external fun nativeInit(callbacks: TerminalCallbacks, cursorShape: Int, cursorBlink: Boolean): Long
     private external fun nativeDestroy(ptr: Long): Int
     private external fun nativeWriteInputBuffer(ptr: Long, callbacks: TerminalCallbacks, buffer: ByteBuffer, length: Int): Int
     private external fun nativeWriteInputArray(ptr: Long, callbacks: TerminalCallbacks, data: ByteArray, offset: Int, length: Int): Int

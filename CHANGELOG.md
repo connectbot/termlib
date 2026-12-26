@@ -5,6 +5,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 <!-- Add user-facing changes here; use ## [version] headings when releasing. -->
+### Added
+- Hosts can configure the scrollback limit and default cursor shape, color, and blinking through `TerminalEmulatorFactory.create`.
 
 ### Fixed
 - OSC 8 links retain their tap targets across newlines, wrapping, and cursor jumps inside panes.
