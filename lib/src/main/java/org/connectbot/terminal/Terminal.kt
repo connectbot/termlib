@@ -534,7 +534,7 @@ internal fun TerminalWithAccessibility(
     }
     val isReviewMode = review.isReviewing
     val screenState = if (isReviewMode) review.screenState else liveScreenState
-    var accessibilityView by remember(terminalEmulator) { mutableStateOf<TerminalAccessibilityView?>(null) }
+    var accessibilityView by remember(review) { mutableStateOf<TerminalAccessibilityView?>(null) }
     var accessibilityMessage by remember(terminalEmulator) { mutableStateOf<TerminalAccessibilityMessage?>(null) }
     var searchRequested by remember(terminalEmulator) { mutableStateOf(false) }
     var accessibilityControlsHeight by remember { mutableStateOf(0) }
@@ -596,7 +596,7 @@ internal fun TerminalWithAccessibility(
     val shouldShowIme = keyboardEnabled && (showSoftKeyboard || inputImeRequested)
 
     // Keep reference to ImeInputView for controlling IME
-    var imeInputView by remember { mutableStateOf<ImeInputView?>(null) }
+    var imeInputView by remember(keyboardHandler) { mutableStateOf<ImeInputView?>(null) }
     val currentInputView = imeInputView
     val imeVisible = WindowInsets.isImeVisible
     val currentVisibilityCallback by rememberUpdatedState(onImeVisibilityChanged)
@@ -1872,21 +1872,23 @@ internal fun TerminalWithAccessibility(
             }
 
             if (reviewAvailable) {
-                AndroidView(
-                    factory = { context -> TerminalAccessibilityView(context, review).also { accessibilityView = it } },
-                    update = { view ->
-                        view.requestInitialFocus = accessibilityOptions.requestInitialFocus
-                        view.onMessage = { accessibilityMessage = TerminalAccessibilityMessage(it) }
-                        view.onSearch = { searchRequested = true }
-                        view.onCompose = if (keyboardEnabled) openCommandEditor else null
-                        view.onLink = currentOnHyperlinkClick
-                        view.visualColumn = { row, column -> textPaint.visualColumn(if (review.isReviewing) review.screenState else liveScreenState, row, column, baseCharWidth) }
-                        view.logicalColumn = { row, column -> textPaint.logicalColumn(if (review.isReviewing) review.screenState else liveScreenState, row, column, baseCharWidth) }
-                        view.autoDetectUrls = terminalEmulator.autoDetectUrls
-                        view.update(liveScreenState.snapshot, liveScreenState.scrollbackPosition, baseCharWidth, baseCharHeight)
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
+                key(review) {
+                    AndroidView(
+                        factory = { context -> TerminalAccessibilityView(context, review).also { accessibilityView = it } },
+                        update = { view ->
+                            view.requestInitialFocus = accessibilityOptions.requestInitialFocus
+                            view.onMessage = { accessibilityMessage = TerminalAccessibilityMessage(it) }
+                            view.onSearch = { searchRequested = true }
+                            view.onCompose = if (keyboardEnabled) openCommandEditor else null
+                            view.onLink = currentOnHyperlinkClick
+                            view.visualColumn = { row, column -> textPaint.visualColumn(if (review.isReviewing) review.screenState else liveScreenState, row, column, baseCharWidth) }
+                            view.logicalColumn = { row, column -> textPaint.logicalColumn(if (review.isReviewing) review.screenState else liveScreenState, row, column, baseCharWidth) }
+                            view.autoDetectUrls = terminalEmulator.autoDetectUrls
+                            view.update(liveScreenState.snapshot, liveScreenState.scrollbackPosition, baseCharWidth, baseCharHeight)
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
 
@@ -2085,31 +2087,33 @@ internal fun TerminalWithAccessibility(
         // This provides proper backspace, enter key, and keyboard type handling
         // Must have non-zero size for Android to accept IME focus
         if (keyboardEnabled) {
-            AndroidView(
-                factory = { context ->
-                    ImeInputView(context, keyboardHandler).apply {
-                        importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                        // Set up key event handling
-                        setOnKeyListener { _, _, event ->
-                            if (review.isReviewing) {
-                                accessibilityView?.reviewKey(event)
-                                true
-                            } else {
-                                handleRawKeyEvent(event)
+            key(keyboardHandler, review) {
+                AndroidView(
+                    factory = { context ->
+                        ImeInputView(context, keyboardHandler).apply {
+                            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                            // Set up key event handling
+                            setOnKeyListener { _, _, event ->
+                                if (review.isReviewing) {
+                                    accessibilityView?.reviewKey(event)
+                                    true
+                                } else {
+                                    handleRawKeyEvent(event)
+                                }
                             }
+                            // Store reference for IME control
+                            imeInputView = this
                         }
-                        // Store reference for IME control
-                        imeInputView = this
-                    }
-                },
-                update = { view ->
-                    view.onPasteRequest = onPasteRequest
-                },
-                modifier = Modifier
-                    .size(1.dp)
-                    .focusable()
-                    .focusRequester(focusRequester),
-            )
+                    },
+                    update = { view ->
+                        view.onPasteRequest = onPasteRequest
+                    },
+                    modifier = Modifier
+                        .size(1.dp)
+                        .focusable()
+                        .focusRequester(focusRequester),
+                )
+            }
         }
     }
 }
