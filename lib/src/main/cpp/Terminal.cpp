@@ -163,7 +163,7 @@ static void argumentError(JNIEnv* env, const char* message) {
 }
 
 // Terminal implementation
-Terminal::Terminal(JNIEnv* env, jobject callbacks, int rows, int cols)
+Terminal::Terminal(JNIEnv* env, jobject callbacks, int cursorShape, bool cursorBlink, int rows, int cols)
     : mRows(rows), mCols(cols) {
 
     CallbackScope scope(*this, env, callbacks);
@@ -264,6 +264,7 @@ Terminal::Terminal(JNIEnv* env, jobject callbacks, int rows, int cols)
     // Configure damage merging
     vterm_screen_set_damage_merge(mVts, VTERM_DAMAGE_SCROLL);
 
+    vterm_state_set_cursor_defaults(state, cursorShape, cursorBlink);
     vterm_screen_reset(mVts, 1);
 
 }
@@ -1065,8 +1066,9 @@ JNIEXPORT void JNICALL JNI_OnUnload(JavaVM* vm, void* /* reserved */) {
 }
 
 JNIEXPORT jlong JNICALL
-Java_org_connectbot_terminal_TerminalNative_nativeInit(JNIEnv* env, jobject /* thiz */, jobject callbacks) {
-    auto* term = new (std::nothrow) Terminal(env, callbacks);
+Java_org_connectbot_terminal_TerminalNative_nativeInit(JNIEnv* env, jobject /* thiz */, jobject callbacks,
+                                                        jint cursorShape, jboolean cursorBlink) {
+    auto* term = new (std::nothrow) Terminal(env, callbacks, cursorShape, cursorBlink);
     if (!term || env->ExceptionCheck() || !term->ready()) {
         delete term;
         return 0;

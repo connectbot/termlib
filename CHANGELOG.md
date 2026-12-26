@@ -5,6 +5,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 <!-- Add user-facing changes here; use ## [version] headings when releasing. -->
+### Added
+- Hosts can configure the scrollback limit and default cursor shape, color, and blinking through `TerminalEmulatorFactory.create`.
 
 ## [0.4.0][0.4.0]
 

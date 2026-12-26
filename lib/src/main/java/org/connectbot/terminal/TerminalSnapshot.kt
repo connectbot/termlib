@@ -21,11 +21,18 @@ import androidx.compose.ui.graphics.Color
 /**
  * Cursor shape types matching libvterm's VTERM_PROP_CURSORSHAPE values.
  */
-internal enum class CursorShape {
-    BLOCK, // VTERM_PROP_CURSORSHAPE_BLOCK = 1
-    UNDERLINE, // VTERM_PROP_CURSORSHAPE_UNDERLINE = 2
-    BAR_LEFT, // VTERM_PROP_CURSORSHAPE_BAR_LEFT = 3
+enum class CursorShape(internal val nativeValue: Int) {
+    BLOCK(1),
+    UNDERLINE(2),
+    BAR_LEFT(3),
 }
+
+/** Host defaults. [Color.Unspecified] uses the terminal's inverse-video cursor. */
+data class CursorStyle(
+    val shape: CursorShape = CursorShape.BLOCK,
+    val color: Color = Color.Unspecified,
+    val blink: Boolean = true,
+)
 
 /**
  * Immutable snapshot of complete terminal state.
@@ -66,6 +73,7 @@ internal data class TerminalSnapshot(
     val sequenceNumber: Long,
     val alternateScreen: Boolean = false,
     val hasImageAssets: Boolean = false,
+    val cursorColor: Color = Color.Unspecified,
 ) {
     fun getLine(index: Int): TerminalLine = if (index < scrollback.size) {
         scrollback[index]

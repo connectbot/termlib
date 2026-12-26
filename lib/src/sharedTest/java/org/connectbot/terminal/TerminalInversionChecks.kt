@@ -49,6 +49,8 @@ abstract class TerminalInversionChecks {
         fg: Color = Color.Unspecified,
         target: Bitmap = Bitmap.createBitmap(72, 24, Bitmap.Config.ARGB_8888),
         source: TerminalLine = line,
+        blockCursorCol: Int = -1,
+        blockCursorColor: Color = Color.Unspecified,
         selectionRow: Int = 0,
     ): Bitmap {
         val paint = TerminalTextPaint(Typeface.MONOSPACE, 18f)
@@ -58,7 +60,15 @@ abstract class TerminalInversionChecks {
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(target.asImageBitmap()), Size(72f, 24f)) {
             inversion.draw(drawContext.canvas.nativeCanvas) {
                 for (backgrounds in listOf(true, false)) {
-                    drawLine(source, 0, 12f, 24f, 18f, paint, Paint(), Color.White, Color.Black, selection, selectionBackgroundColor = bg, selectionForegroundColor = fg, backgroundsOnly = backgrounds, selectionRow = selectionRow)
+                    drawLine(
+                        source, 0, 12f, 24f, 18f, paint, Paint(), Color.White, Color.Black, selection,
+                        selectionBackgroundColor = bg,
+                        selectionForegroundColor = fg,
+                        backgroundsOnly = backgrounds,
+                        selectionRow = selectionRow,
+                        blockCursorCol = blockCursorCol,
+                        blockCursorColor = blockCursorColor,
+                    )
                 }
             }
         }
@@ -125,6 +135,18 @@ abstract class TerminalInversionChecks {
         assertEquals(Color.Green.toArgb(), customForeground.getPixel(18, 12))
         val cursor = render(selection(), RectF(0f, 0f, 12f, 24f), bg = Color.Red)
         for (y in 0 until 24) for (x in 0 until 12) assertInverted(customBackground.getPixel(x, y), cursor.getPixel(x, y))
+    }
+
+    @Test
+    fun coloredBlockKeepsGlyphVisibleAndLeavesAdjacentCellsAlone() {
+        val original = render()
+        for (color in listOf(Color.White, Color.Black)) {
+            val result = render(blockCursorCol = 0, blockCursorColor = color)
+            val pixels = (0 until 24).flatMap { y -> (0 until 12).map { x -> result.getPixel(x, y) } }
+            assertTrue(color.toArgb() in pixels)
+            assertTrue(pixels.any { it != color.toArgb() })
+            for (y in 0 until 24) for (x in 12 until 72) assertEquals(original.getPixel(x, y), result.getPixel(x, y))
+        }
     }
 
     @Test

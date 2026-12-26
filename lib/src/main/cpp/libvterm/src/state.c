@@ -61,6 +61,7 @@ static VTermState *vterm_state_new(VTerm *vt)
   VTermState *state = vterm_allocator_malloc(vt, sizeof(VTermState));
 
   state->vt = vt;
+  vterm_state_set_cursor_defaults(state, VTERM_PROP_CURSORSHAPE_BLOCK, true);
 
   state->rows = vt->rows;
   state->cols = vt->cols;
@@ -1427,10 +1428,14 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
     break;
 
   case INTERMED(' ', 0x71): // DECSCUSR - DEC set cursor shape
-    val = CSI_ARG_OR(args[0], 1);
+    val = CSI_ARG_OR(args[0], 0);
 
     switch(val) {
-    case 0: case 1:
+    case 0:
+      settermprop_bool(state, VTERM_PROP_CURSORBLINK, state->default_cursor_blink);
+      settermprop_int(state, VTERM_PROP_CURSORSHAPE, state->default_cursor_shape);
+      break;
+    case 1:
       settermprop_bool(state, VTERM_PROP_CURSORBLINK, 1);
       settermprop_int (state, VTERM_PROP_CURSORSHAPE, VTERM_PROP_CURSORSHAPE_BLOCK);
       break;
@@ -2116,6 +2121,12 @@ VTermState *vterm_obtain_state(VTerm *vt)
   return state;
 }
 
+void vterm_state_set_cursor_defaults(VTermState *state, int shape, bool blink)
+{
+  state->default_cursor_shape = shape;
+  state->default_cursor_blink = blink;
+}
+
 void vterm_state_reset(VTermState *state, int hard)
 {
   state->combine_valid = 0;
@@ -2171,8 +2182,8 @@ void vterm_state_reset(VTermState *state, int hard)
 
   // Initialise the props
   settermprop_bool(state, VTERM_PROP_CURSORVISIBLE, 1);
-  settermprop_bool(state, VTERM_PROP_CURSORBLINK,   1);
-  settermprop_int (state, VTERM_PROP_CURSORSHAPE,   VTERM_PROP_CURSORSHAPE_BLOCK);
+  settermprop_bool(state, VTERM_PROP_CURSORBLINK,   state->default_cursor_blink);
+  settermprop_int (state, VTERM_PROP_CURSORSHAPE,   state->default_cursor_shape);
 
   if(hard) {
     state->pos.row = 0;
