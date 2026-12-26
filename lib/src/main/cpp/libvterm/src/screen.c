@@ -339,16 +339,22 @@ static int putglyph(VTermGlyphInfo *info, VTermPos pos, void *user)
   if(!cell)
     return 0;
 
+  int width = info->width;
+  if(width < 1)
+    return 0;
+  if(width > screen->cols - pos.col)
+    width = screen->cols - pos.col;
+
   /* Remove any wide glyph partially overwritten by this write. Damage the
    * complete old footprint, including a leading cell just outside the write. */
   int damage_start = pos.col;
-  int damage_end = pos.col + info->width;
+  int damage_end = pos.col + width;
   if(cell->first == UINT32_MAX && pos.col > 0) {
     clearcell(screen, cell - 1);
     damage_start--;
   }
-  if(damage_end >= 0 && damage_end < screen->cols && cell[info->width].first == UINT32_MAX) {
-    clearcell(screen, cell + info->width);
+  if(damage_end >= 0 && damage_end < screen->cols && cell[width].first == UINT32_MAX) {
+    clearcell(screen, cell + width);
     damage_end++;
   }
 
@@ -369,7 +375,7 @@ static int putglyph(VTermGlyphInfo *info, VTermPos pos, void *user)
     set_chars(screen, cell, info->chars, placement);
   }
 
-  for(int col = 1; col < info->width; col++) {
+  for(int col = 1; col < width; col++) {
     ScreenCell *continuation = cell + col;
     set_inline_chars(screen, continuation, UINT32_MAX, 0);
     continuation->pen = screen->pen;
@@ -439,6 +445,13 @@ static int moverect_internal(VTermRect dest, VTermRect src, void *user)
   int cols = src.end_col - src.start_col;
   int downward = src.start_row - dest.start_row;
 
+  if(cols <= 0 || src.end_row <= src.start_row ||
+     dest.start_row < 0 || dest.end_row > screen->rows ||
+     dest.start_col < 0 || dest.end_col > screen->cols ||
+     src.start_row < 0 || src.end_row > screen->rows ||
+     src.start_col < 0 || src.end_col > screen->cols)
+    return 0;
+
   if(cols == screen->cols) {
     copy_cells(screen, getcell(screen, dest.start_row, 0), getcell(screen, src.start_row, 0),
         (size_t)cols * (src.end_row - src.start_row));
@@ -487,6 +500,17 @@ static int erase_internal(VTermRect rect, int selective, void *user)
 {
   VTermScreen *screen = user;
 
+  if(rect.start_row < 0)
+    rect.start_row = 0;
+  if(rect.end_row > screen->rows)
+    rect.end_row = screen->rows;
+  if(rect.start_col < 0)
+    rect.start_col = 0;
+  if(rect.end_col > screen->cols)
+    rect.end_col = screen->cols;
+  if(rect.start_row >= rect.end_row || rect.start_col >= rect.end_col)
+    return 1;
+
   for(int row = rect.start_row; row < screen->state->rows && row < rect.end_row; row++) {
     const VTermLineInfo *info = vterm_state_get_lineinfo(screen->state, row);
 
@@ -511,6 +535,8 @@ static int erase_internal(VTermRect rect, int selective, void *user)
 
     for(int col = start; col < end; col++) {
       ScreenCell *cell = getcell(screen, row, col);
+      if(!cell)
+        continue;
 
       if(selective && cell->pen.protected_cell)
         continue;
@@ -931,9 +957,12 @@ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new
         break;
 
       VTermPos pos = { .row = new_row };
-      for(pos.col = 0; pos.col < old_cols && pos.col < new_cols; pos.col += screen->sb_buffer[pos.col].width) {
+      for(pos.col = 0; pos.col < old_cols && pos.col < new_cols; ) {
         VTermScreenCell *src = &screen->sb_buffer[pos.col];
         ScreenCell *dst = &new_buffer[pos.row * new_cols + pos.col];
+        int step = src->width;
+        if(step < 1)
+          step = 1;
 
         set_chars(screen, dst, src->chars, src->chars[0] == 0x10eeee ? src->chars[14] : 0);
 
@@ -953,6 +982,8 @@ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new
 
         if(src->width == 2 && pos.col < (new_cols-1))
           set_inline_chars(screen, dst + 1, UINT32_MAX, 0);
+
+        pos.col += step;
       }
       for( ; pos.col < new_cols; pos.col++)
         clearcell(screen, &new_buffer[pos.row * new_cols + pos.col]);
@@ -1042,6 +1073,10 @@ static int resize(int new_rows, int new_cols, VTermStateFields *fields, void *us
     screen->sb_buffer = vterm_allocator_malloc(screen->vt, sizeof(VTermScreenCell) * new_cols);
   }
 
+  /* Discard pending damage/scroll coordinates from the old dimensions. */
+  screen->pending_scrollrect.start_row = -1;
+  screen->damaged.start_row = -1;
+
   /* TODO: Maaaaybe we can optimise this if there's no reflow happening */
   damagescreen(screen);
 
@@ -1067,12 +1102,12 @@ static int setlineinfo(int row, const VTermLineInfo *newinfo, const VTermLineInf
       .start_row = row,
       .end_row   = row + 1,
       .start_col = 0,
-      .end_col   = newinfo->doublewidth ? screen->cols / 2 : screen->cols,
+      .end_col   = vterm_line_width(screen->cols, newinfo->doublewidth),
     };
     damagerect(screen, rect);
 
-    if(newinfo->doublewidth) {
-      rect.start_col = screen->cols / 2;
+    if(rect.end_col < screen->cols) {
+      rect.start_col = rect.end_col;
       rect.end_col   = screen->cols;
 
       erase_internal(rect, 0, user);
@@ -1188,9 +1223,16 @@ static size_t _get_chars(const VTermScreen *screen, const int utf8, void *buffer
       outpos++;                                            \
   }
 
-  for(int row = rect.start_row; row < rect.end_row; row++) {
-    for(int col = rect.start_col; col < rect.end_col; col++) {
+  int start_row = rect.start_row < 0 ? 0 : rect.start_row;
+  int end_row   = rect.end_row > screen->rows ? screen->rows : rect.end_row;
+  int start_col = rect.start_col < 0 ? 0 : rect.start_col;
+  int end_col   = rect.end_col > screen->cols ? screen->cols : rect.end_col;
+
+  for(int row = start_row; row < end_row; row++) {
+    for(int col = start_col; col < end_col; col++) {
       ScreenCell *cell = getcell(screen, row, col);
+      if(!cell)
+        continue;
 
       if(cell->first == 0)
         // Erased cell, might need a space
@@ -1214,7 +1256,7 @@ static size_t _get_chars(const VTermScreen *screen, const int utf8, void *buffer
       }
     }
 
-    if(row < rect.end_row - 1) {
+    if(row < end_row - 1) {
       PUT(UNICODE_LINEFEED);
       padding = 0;
     }
@@ -1385,10 +1427,15 @@ void vterm_screen_set_compact_scrollback_callback(VTermScreen *screen,
 
 int vterm_screen_is_eol(const VTermScreen *screen, VTermPos pos)
 {
+  if(pos.row < 0 || pos.row >= screen->rows)
+    return 1;
+  if(pos.col < 0)
+    pos.col = 0;
+
   /* This cell is EOL if this and every cell to the right is black */
   for(; pos.col < screen->cols; pos.col++) {
     ScreenCell *cell = getcell(screen, pos.row, pos.col);
-    if(cell->first != 0)
+    if(cell && cell->first != 0)
       return 0;
   }
 
@@ -1509,26 +1556,31 @@ static int attrs_differ(VTermAttrMask attrs, ScreenCell *a, ScreenCell *b)
 int vterm_screen_get_attrs_extent(const VTermScreen *screen, VTermRect *extent, VTermPos pos, VTermAttrMask attrs)
 {
   ScreenCell *target = getcell(screen, pos.row, pos.col);
+  if(!target)
+    return 0;
 
-  // TODO: bounds check
   extent->start_row = pos.row;
   extent->end_row   = pos.row + 1;
 
   if(extent->start_col < 0)
     extent->start_col = 0;
-  if(extent->end_col < 0)
+  if(extent->end_col < 0 || extent->end_col > screen->cols)
     extent->end_col = screen->cols;
 
   int col;
 
-  for(col = pos.col - 1; col >= extent->start_col; col--)
-    if(attrs_differ(attrs, target, getcell(screen, pos.row, col)))
+  for(col = pos.col - 1; col >= extent->start_col; col--) {
+    ScreenCell *cell = getcell(screen, pos.row, col);
+    if(!cell || attrs_differ(attrs, target, cell))
       break;
+  }
   extent->start_col = col + 1;
 
-  for(col = pos.col + 1; col < extent->end_col; col++)
-    if(attrs_differ(attrs, target, getcell(screen, pos.row, col)))
+  for(col = pos.col + 1; col < extent->end_col; col++) {
+    ScreenCell *cell = getcell(screen, pos.row, col);
+    if(!cell || attrs_differ(attrs, target, cell))
       break;
+  }
   extent->end_col = col - 1;
 
   return 1;

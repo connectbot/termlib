@@ -546,9 +546,10 @@ int Terminal::getCells(JNIEnv* env, jobject output, int requests, bool compact) 
     }
     int total = 0;
     const int minimumCellBytes = compact ? 4 * sizeof(jint) : CELL_BYTES;
+    jint validated[HEADER_BYTES / 16][4];
     for (int i = 0; i < requests; ++i) {
-        jint request[4];
-        std::memcpy(request, bytes + i * 16, 16);
+        std::memcpy(validated[i], bytes + i * 16, 16);
+        const auto& request = validated[i];
         if (request[0] < 0 || request[0] >= mRows || request[1] < 0 ||
             request[1] >= mCols || request[2] <= 0 || request[2] > mCols - request[1] ||
             request[2] > (BUFFER_BYTES - HEADER_BYTES) / minimumCellBytes - total) {
@@ -560,7 +561,7 @@ int Terminal::getCells(JNIEnv* env, jobject output, int requests, bool compact) 
     bool bufferFull = false;
     for (int i = 0; i < requests; ++i) {
         jint request[4];
-        std::memcpy(request, bytes + i * 16, 16);
+        std::memcpy(request, validated[i], 16);
         const auto* info = request[0] + 1 < mRows ? vterm_state_get_lineinfo(vterm_obtain_state(mVt), request[0] + 1) : nullptr;
         request[3] = info && info->continuation;
         if (compact) {

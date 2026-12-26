@@ -157,10 +157,12 @@ INTERNAL void vterm_push_output_bytes(VTerm *vt, const char *bytes, size_t len)
 
 INTERNAL void vterm_push_output_vsprintf(VTerm *vt, const char *format, va_list args)
 {
-  size_t len = vsnprintf(vt->tmpbuffer, vt->tmpbuffer_len,
+  int len = vsnprintf(vt->tmpbuffer, vt->tmpbuffer_len,
       format, args);
+  if(len < 0 || (size_t)len >= vt->tmpbuffer_len)
+    return;
 
-  vterm_push_output_bytes(vt, vt->tmpbuffer, len);
+  vterm_push_output_bytes(vt, vt->tmpbuffer, (size_t)len);
 }
 
 INTERNAL void vterm_push_output_sprintf(VTerm *vt, const char *format, ...)

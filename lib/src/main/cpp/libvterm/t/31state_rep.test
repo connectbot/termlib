@@ -131,3 +131,10 @@ PUSH "a\e[1000bb"
   putglyph 0x61 1 0,79
   putglyph 0x62 1 1,0
 
+!REP with wide char fitting once at right edge
+RESET
+PUSH "\e[24;77H\xE4\xB8\x80\e[10b"
+  putglyph 0x4e00 2 23,76
+  putglyph 0x4e00 2 23,78
+  ?cursor = 23,79
+
