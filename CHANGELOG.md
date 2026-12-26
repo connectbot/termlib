@@ -4,6 +4,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+- Ask keyboards to disable personalized learning in both normal and compose modes.
+
 <!-- Add user-facing changes here; use ## [version] headings when releasing. -->
 
 ## [0.4.0][0.4.0]

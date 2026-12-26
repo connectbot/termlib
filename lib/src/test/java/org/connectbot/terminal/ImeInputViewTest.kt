@@ -83,6 +83,17 @@ class ImeInputViewTest {
     }
 
     @Test
+    fun testRequestsNoPersonalizedLearningInBothInputModes() {
+        for (composeMode in listOf(false, true)) {
+            val view = makeView()
+            view.isComposeModeActive = composeMode
+            val attrs = EditorInfo()
+            view.onCreateInputConnection(attrs)
+            assertTrue("composeMode=$composeMode", attrs.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0)
+        }
+    }
+
+    @Test
     fun testImePasteActionsInvokeTerminalPasteHandler() {
         for (composeMode in listOf(false, true)) {
             val view = makeView()
