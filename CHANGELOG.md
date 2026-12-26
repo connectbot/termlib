@@ -4,15 +4,24 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Security
-- Ask keyboards to disable personalized learning in both normal and compose modes.
-
 <!-- Add user-facing changes here; use ## [version] headings when releasing. -->
+
+## [0.5.0][0.5.0]
+
 ### Added
-- Hosts can configure the scrollback limit and default cursor shape, color, and blinking through `TerminalEmulatorFactory.create`.
+- Hosts can configure the scrollback limit and default cursor shape, color, and blinking through `TerminalEmulatorFactory.create`
+
+### Security
+- Prevent out-of-bounds reads and writes in libvterm and the native terminal bridge when processing malformed UTF-8, escape sequences, wide characters, and screen updates (reported in part by Alexandru)
+- Ask keyboards to disable personalized learning in both normal and compose modes
 
 ### Fixed
-- OSC 8 links retain their tap targets across newlines, wrapping, and cursor jumps inside panes.
+- Preserve OSC 8 link targets across newlines, wrapping, and cursor jumps inside panes
+- Keep restored cursor positions and scroll regions within screen bounds after resizing, including on single-column screens
+
+### Dependencies
+- Update Kotlin to 2.5.0 and Gradle to 9.9.4
+- Update Compose BOM to 2026.12.00, Compose UI, Foundation, and Runtime to 1.13.1, Activity Compose to 1.13.1, and Core KTX to 1.20.0
 
 ## [0.4.0][0.4.0]
 
@@ -91,6 +100,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - Update AndroidX Core from 1.19.0 to 1.19.1
 
 
+[0.5.0]: https://github.com/connectbot/termlib/compare/0.4.0...0.5.0
 [0.4.0]: https://github.com/connectbot/termlib/compare/0.3.16...0.4.0
 [0.3.15]: https://github.com/connectbot/termlib/compare/0.3.14...0.3.15
 [0.3.14]: https://github.com/connectbot/termlib/compare/0.3.13...0.3.14
