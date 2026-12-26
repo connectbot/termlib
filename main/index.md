@@ -85,13 +85,17 @@ Keyboard → TerminalEmulator.dispatchKey() → libvterm → onKeyboardInput() �
 
 Changes since 0.4.0.
 
-[Compare source versions](https://github.com/connectbot/termlib/compare/0.4.0...45503b774ceddf718075e300fbb2c3f4b481bda2)
+[Compare source versions](https://github.com/connectbot/termlib/compare/0.4.0...80cff8400533324c78dca8d7a547f172a4a81da6)
 
 ### Terminal
 
 No public API signature changes.
 
 ### Release notes
+
+### Security
+- Ask keyboards to disable personalized learning in both normal and compose modes.
+
 
 ### Added
 - Hosts can configure the scrollback limit and default cursor shape, color, and blinking through `TerminalEmulatorFactory.create`.
@@ -108,5 +112,5 @@ No public API signature changes.
 [0.3.10]: https://github.com/connectbot/termlib/compare/0.3.9...0.3.10
 [0.3.9]: https://github.com/connectbot/termlib/compare/0.3.8...0.3.9
 
-[View changelog](https://github.com/connectbot/termlib/blob/45503b774ceddf718075e300fbb2c3f4b481bda2/CHANGELOG.md)
+[View changelog](https://github.com/connectbot/termlib/blob/80cff8400533324c78dca8d7a547f172a4a81da6/CHANGELOG.md)
 <!-- END DOCS API CHANGES -->
