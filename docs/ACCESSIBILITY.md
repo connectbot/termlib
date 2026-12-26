@@ -148,8 +148,9 @@ Configure the shell to emit these sequences (terminated by BEL or ESC followed b
 | OSC 133;D;exit-code | Command finishes |
 
 Use the shell's supported pre-command/pre-prompt hooks to emit these markers. Basic review,
-search, and copying work without shell integration. Links use the OSC 8 ranges retained by
-the parser; this does not expand parser support for OSC 8 ranges spanning multiple rows.
+search, and copying work without shell integration. An OSC 8 link forms one review
+target across rows, including when a multiplexer moves the cursor between parts of
+a label inside a pane. Cells skipped by cursor movement stay outside the link.
 
 ## Library integration
 

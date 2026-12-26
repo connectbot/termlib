@@ -115,6 +115,7 @@ private:
 
     // libvterm state fallback for OSC sequences. Same no-synchronous-reentry
     // rule as screen callbacks.
+    static void termHyperlinkCells(int row, int start, int end, void* user);
     static int termOscFallback(int command, VTermStringFragment frag, void* user);
     static int termApcFallback(VTermStringFragment frag, void* user);
     static int termCsiFallback(const char* leader, const long args[], int argcount, const char* intermed, char command, void* user);
@@ -169,8 +170,6 @@ private:
     static constexpr size_t SELECTION_BUFFER_SIZE = 8192;
     char mSelectionBuffer[SELECTION_BUFFER_SIZE]{};
 
-    VTermPos mOscCursorPos{0, 0};  // Cursor position when OSC sequence started
-
     // Terminal dimensions
     int mRows;
     int mCols;
@@ -198,6 +197,7 @@ private:
     jmethodID mClearScrollbackMethod{};
     jmethodID mKeyboardInputMethod{};
     jmethodID mTextFragmentMethod{};
+    jmethodID mHyperlinkCellsMethod{};
     jmethodID mCellBufferMethod{};
 
     // Cached Java classes and methods for callbacks (avoid FindClass/GetMethodID overhead)

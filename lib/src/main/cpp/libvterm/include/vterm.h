@@ -554,6 +554,7 @@ typedef struct {
   int (*image_resize)(int buffer, int delta, int rows, int cols, void *user);
   /* ABI-compat this is only used if vterm_screen_callbacks_has_pushline4() is called */
   int (*sb_pushline4)(int cols, const VTermScreenCell *cells, bool continuation, void *user);
+  void (*hyperlink_cells)(int row, int start, int end, void *user);
 } VTermScreenCallbacks;
 
 /* Reserve inline image cells without recursively entering the input parser. */
