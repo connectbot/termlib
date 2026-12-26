@@ -16,6 +16,7 @@
  */
 package org.connectbot.terminal
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Rect
 import android.os.Build
@@ -168,11 +169,13 @@ internal class ImeInputView(
         super.onDetachedFromWindow()
     }
 
+    @SuppressLint("InlinedApi") // The learning flag is a constant bit. Older IMEs can ignore it.
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
-        // Configure IME options
+        // Terminal input can include passwords even in compose mode.
         outAttrs.imeOptions = outAttrs.imeOptions or
             EditorInfo.IME_FLAG_NO_EXTRACT_UI or
             EditorInfo.IME_FLAG_NO_ENTER_ACTION or
+            EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or
             EditorInfo.IME_ACTION_NONE
 
         val useFullEditor = isComposeModeActive && shortcutInputMode != ImeShortcutInputMode.TYPE_NULL
