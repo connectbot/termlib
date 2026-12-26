@@ -85,13 +85,16 @@ Keyboard → TerminalEmulator.dispatchKey() → libvterm → onKeyboardInput() �
 
 Changes since 0.4.0.
 
-[Compare source versions](https://github.com/connectbot/termlib/compare/0.4.0...6af1dc83c5f120eef67767d50ab04429141f7f54)
+[Compare source versions](https://github.com/connectbot/termlib/compare/0.4.0...45503b774ceddf718075e300fbb2c3f4b481bda2)
 
 ### Terminal
 
 No public API signature changes.
 
 ### Release notes
+
+### Added
+- Hosts can configure the scrollback limit and default cursor shape, color, and blinking through `TerminalEmulatorFactory.create`.
 
 ### Fixed
 - OSC 8 links retain their tap targets across newlines, wrapping, and cursor jumps inside panes.
@@ -105,5 +108,5 @@ No public API signature changes.
 [0.3.10]: https://github.com/connectbot/termlib/compare/0.3.9...0.3.10
 [0.3.9]: https://github.com/connectbot/termlib/compare/0.3.8...0.3.9
 
-[View changelog](https://github.com/connectbot/termlib/blob/6af1dc83c5f120eef67767d50ab04429141f7f54/CHANGELOG.md)
+[View changelog](https://github.com/connectbot/termlib/blob/45503b774ceddf718075e300fbb2c3f4b481bda2/CHANGELOG.md)
 <!-- END DOCS API CHANGES -->
