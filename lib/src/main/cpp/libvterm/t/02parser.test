@@ -296,3 +296,24 @@ PUSH "\e[12\x{7f}3m"
 PUSH "AB\x{7f}C"
   text 0x41,0x42
   text 0x43
+
+!OSC ending with ESC and NUL does not underflow fragment length
+PUSH "\e]99;abc\e\x{00}"
+  osc [99 "abc"
+  osc ""
+PUSH "\\"
+  osc ]
+
+!OSC ending with ESC and LF does not underflow fragment length
+PUSH "\e]99;abc\e\n"
+  osc [99 "abc"
+  control 10
+  osc ""
+PUSH "\\"
+  osc ]
+
+!NUL in OSC command and DCS command
+PUSH "\e]\x{00}1;hi\x07"
+  osc [1 "hi"]
+PUSH "\eP\x{00}Hello\x07"
+  dcs ["Hello"]

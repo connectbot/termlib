@@ -139,3 +139,12 @@ PUSH "\e[1;4m"
 PUSH "\e[!p"
   ?pen bold = off
   ?pen underline = 0
+
+!SGR 38, 48, and 4 with missing subparameters at end of CSI
+PUSH "\e[0:0:0:0:0:0:0:0:0:0:0:0:0:0:0:0m"
+PUSH "\e[38m"
+PUSH "\e[48m"
+PUSH "\e[0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;38m"
+PUSH "\e[0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;48m"
+PUSH "\e[4:m"
+  ?pen underline = 1

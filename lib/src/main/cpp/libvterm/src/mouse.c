@@ -22,7 +22,7 @@ static void output_mouse(VTermState *state, int code, int pressed, int modifiers
 
   case MOUSE_UTF8:
     {
-      char utf8[18]; size_t len = 0;
+      char utf8[19]; size_t len = 0;
 
       if(!pressed)
         code = 3;

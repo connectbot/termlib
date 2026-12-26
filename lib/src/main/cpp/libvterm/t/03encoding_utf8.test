@@ -120,3 +120,10 @@ ENCIN "\x80\x80"
 ENCIN "\xF0\x90\x80"
 ENCIN "\x80"
   encout 0x10000
+
+!Early termination with 1-slot output buffer
+ENCIN "\xC3"
+ENCIN "a"
+  encout 0xfffd
+ENCIN "a"
+  encout 0x61

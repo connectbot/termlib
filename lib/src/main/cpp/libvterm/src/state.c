@@ -65,6 +65,8 @@ static VTermState *vterm_state_new(VTerm *vt)
 
   state->rows = vt->rows;
   state->cols = vt->cols;
+  state->scrollregion_bottom = -1;
+  state->scrollregion_right  = -1;
 
   state->mouse_col     = 0;
   state->mouse_row     = 0;
@@ -117,8 +119,16 @@ static void scroll(VTermState *state, VTermRect rect, int downward, int rightwar
   if(!downward && !rightward)
     return;
 
-  /* Resizing can leave a scroll region outside the new screen. Never pass
-   * an inverted rectangle through the size and movement calculations. */
+  /* Resizing or double-width lines can leave a scroll region outside the
+   * screen. Clamp to the grid and reject empty or inverted rectangles. */
+  if(rect.start_row < 0)
+    rect.start_row = 0;
+  if(rect.end_row > state->rows)
+    rect.end_row = state->rows;
+  if(rect.start_col < 0)
+    rect.start_col = 0;
+  if(rect.end_col > state->cols)
+    rect.end_col = state->cols;
   if(rect.end_row <= rect.start_row || rect.end_col <= rect.start_col)
     return;
 
@@ -393,6 +403,8 @@ static int on_text(const char bytes[], size_t len, void *user)
       }
       state->at_phantom = 0;
       rowwidth = THISROWWIDTH(state);
+      if(state->pos.col >= rowwidth)
+        state->pos.col = rowwidth - 1;
       if(width > rowwidth - state->pos.col)
         width = rowwidth - state->pos.col;
     }
@@ -594,6 +606,15 @@ static void savecursor(VTermState *state, int save)
     VTermPos oldpos = state->pos;
 
     state->pos = state->saved.pos;
+    // A resize or a change in line width can invalidate the saved position.
+    if(state->pos.row < 0)
+      state->pos.row = 0;
+    else if(state->pos.row >= state->rows)
+      state->pos.row = state->rows - 1;
+    if(state->pos.col < 0)
+      state->pos.col = 0;
+    else if(state->pos.col >= THISROWWIDTH(state))
+      state->pos.col = THISROWWIDTH(state) - 1;
 
     settermprop_bool(state, VTERM_PROP_CURSORVISIBLE, state->saved.mode.cursor_visible);
     settermprop_bool(state, VTERM_PROP_CURSORBLINK,   state->saved.mode.cursor_blink);
@@ -1021,12 +1042,14 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
 
   case 0x42: // CUD - ECMA-48 8.3.19
     count = CSI_ARG_COUNT(args[0]);
+    UBOUND(count, state->rows - state->pos.row);
     state->pos.row += count;
     state->at_phantom = 0;
     break;
 
   case 0x43: // CUF - ECMA-48 8.3.20
     count = CSI_ARG_COUNT(args[0]);
+    UBOUND(count, state->cols - state->pos.col);
     state->pos.col += count;
     state->at_phantom = 0;
     break;
@@ -1039,6 +1062,7 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
 
   case 0x45: // CNL - ECMA-48 8.3.12
     count = CSI_ARG_COUNT(args[0]);
+    UBOUND(count, state->rows - state->pos.row);
     state->pos.col = 0;
     state->pos.row += count;
     state->at_phantom = 0;
@@ -1060,6 +1084,8 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
   case 0x48: // CUP - ECMA-48 8.3.21
     row = CSI_ARG_OR(args[0], 1);
     col = argcount < 2 || CSI_ARG_IS_MISSING(args[1]) ? 1 : CSI_ARG(args[1]);
+    UBOUND(row, state->rows);
+    UBOUND(col, state->cols);
     // zero-based
     state->pos.row = row-1;
     state->pos.col = col-1;
@@ -1225,10 +1251,11 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
     rect.start_row = state->pos.row;
     rect.end_row   = state->pos.row + 1;
     rect.start_col = state->pos.col;
-    rect.end_col   = state->pos.col + count;
-    UBOUND(rect.end_col, THISROWWIDTH(state));
-
-    erase(state, rect, 0);
+    if(state->pos.col < THISROWWIDTH(state)) {
+      UBOUND(count, THISROWWIDTH(state) - state->pos.col);
+      rect.end_col = state->pos.col + count;
+      erase(state, rect, 0);
+    }
     break;
 
   case 0x5a: // CBT - ECMA-48 8.3.7
@@ -1244,6 +1271,7 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
 
   case 0x61: // HPR - ECMA-48 8.3.59
     count = CSI_ARG_COUNT(args[0]);
+    UBOUND(count, state->cols - state->pos.col);
     state->pos.col += count;
     state->at_phantom = 0;
     break;
@@ -1251,13 +1279,13 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
   case 0x62: { // REP - ECMA-48 8.3.103
     const int row_width = THISROWWIDTH(state);
     /* There is no preceding graphic character in a fresh terminal. */
-    if(state->combine_width < 1)
+    if(state->combine_width < 1 || state->pos.col >= row_width)
       break;
 
     count = CSI_ARG_COUNT(args[0]);
+    UBOUND(count, row_width - state->pos.col);
     col = state->pos.col + count;
-    UBOUND(col, row_width);
-    while (state->pos.col < col) {
+    while(state->pos.col < col && state->combine_width <= row_width - state->pos.col) {
       putglyph(state, state->combine_chars, state->combine_width, state->pos);
       state->pos.col += state->combine_width;
     }
@@ -1283,6 +1311,7 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
 
   case 0x64: // VPA - ECMA-48 8.3.158
     row = CSI_ARG_OR(args[0], 1);
+    UBOUND(row, state->rows);
     state->pos.row = row-1;
     if(state->mode.origin)
       state->pos.row += state->scrollregion_top;
@@ -1291,6 +1320,7 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
 
   case 0x65: // VPR - ECMA-48 8.3.160
     count = CSI_ARG_COUNT(args[0]);
+    UBOUND(count, state->rows - state->pos.row);
     state->pos.row += count;
     state->at_phantom = 0;
     break;
@@ -1298,6 +1328,8 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
   case 0x66: // HVP - ECMA-48 8.3.63
     row = CSI_ARG_OR(args[0], 1);
     col = argcount < 2 || CSI_ARG_IS_MISSING(args[1]) ? 1 : CSI_ARG(args[1]);
+    UBOUND(row, state->rows);
+    UBOUND(col, state->cols);
     // zero-based
     state->pos.row = row-1;
     state->pos.col = col-1;
@@ -1516,8 +1548,7 @@ static int on_csi(const char *leader, const long args[], int argcount, const cha
     else
       UBOUND(state->scrollregion_right, state->cols);
 
-    if(state->scrollregion_right > -1 &&
-       state->scrollregion_right <= state->scrollregion_left) {
+    if((state->scrollregion_right > -1 ? state->scrollregion_right : state->cols) <= state->scrollregion_left) {
       // Invalid
       state->scrollregion_left  = 0;
       state->scrollregion_right = -1;
@@ -1899,7 +1930,7 @@ static void request_status_string(VTermState *state, VTermStringFragment frag)
 
     case ' '|('q'<<8): {
       // Query DECSCUSR
-      int reply;
+      int reply = 2;
       switch(state->mode.cursor_shape) {
         case VTERM_PROP_CURSORSHAPE_BLOCK:     reply = 2; break;
         case VTERM_PROP_CURSORSHAPE_UNDERLINE: reply = 4; break;
@@ -2079,8 +2110,8 @@ static int on_resize(int rows, int cols, void *user)
     state->pos.row = rows - 1;
   if(state->pos.col < 0)
     state->pos.col = 0;
-  if(state->pos.col >= cols)
-    state->pos.col = cols - 1;
+  if(state->pos.col >= THISROWWIDTH(state))
+    state->pos.col = THISROWWIDTH(state) - 1;
 
   updatecursor(state, &oldpos, 1);
 

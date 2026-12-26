@@ -36,3 +36,30 @@ RESET
 PUSH "\e[25H\e#6Final\r\n"
   ?screen_cell 23,0 = {0x46} width=1 attrs={} dwl fg=rgb(240,240,240) bg=rgb(0,0,0)
   ?screen_cell 24,0 = {} width=1 attrs={} fg=rgb(240,240,240) bg=rgb(0,0,0)
+
+!Double width line on 1-column screen
+UTF8 1
+DAMAGEMERGE SCROLL
+RESET
+RESIZE 9,16
+PUSH "\e[4h"
+DAMAGEFLUSH
+RESIZE 3,1
+DAMAGEFLUSH
+PUSH "\e[3;0s\xEF\xB8\x8F\e[?69l\e[2;9999;2h\e#6\e[;ra"
+DAMAGEFLUSH
+  ?screen_cell 1,0 = {0x61} width=1 attrs={} fg=rgb(240,240,240) bg=rgb(0,0,0)
+
+!Double width line on 1-column screen with insert mode on row 0
+RESET
+RESIZE 3,1
+PUSH "\e[4h\e#6\e[1;1Ha"
+DAMAGEFLUSH
+  ?screen_cell 0,0 = {0x61} width=1 attrs={} dwl fg=rgb(240,240,240) bg=rgb(0,0,0)
+
+!Double width line with autowrap disabled and cursor past half width
+RESET
+RESIZE 5,20
+PUSH "\e[?7l\e[1;18H\e#6a"
+DAMAGEFLUSH
+  ?screen_cell 0,9 = {0x61} width=1 attrs={} dwl fg=rgb(240,240,240) bg=rgb(0,0,0)
