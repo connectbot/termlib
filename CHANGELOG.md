@@ -6,6 +6,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 <!-- Add user-facing changes here; use ## [version] headings when releasing. -->
 
+### Fixed
+- OSC 8 links retain their tap targets across newlines, wrapping, and cursor jumps inside panes.
+
 ## [0.4.0][0.4.0]
 
 ### Fixed

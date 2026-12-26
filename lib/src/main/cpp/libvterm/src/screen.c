@@ -62,6 +62,7 @@ struct VTermScreen
   const VTermScreenCallbacks *callbacks;
   void *cbdata;
   bool callbacks_has_pushline4;
+  int link_row, link_start, link_end;
 
   VTermDamageSize damage_merge;
   /* start_row == -1 => no damage */
@@ -331,6 +332,15 @@ static void damagescreen(VTermScreen *screen)
   damagerect(screen, rect);
 }
 
+static void flush_link(VTermScreen *screen)
+{
+  if(screen->link_end > 0) {
+    if(screen->callbacks && screen->callbacks->hyperlink_cells)
+      screen->callbacks->hyperlink_cells(screen->link_row, screen->link_start, screen->link_end, screen->cbdata);
+    screen->link_end = 0;
+  }
+}
+
 static int putglyph(VTermGlyphInfo *info, VTermPos pos, void *user)
 {
   VTermScreen *screen = user;
@@ -338,6 +348,19 @@ static int putglyph(VTermGlyphInfo *info, VTermPos pos, void *user)
 
   if(!cell)
     return 0;
+
+  /* Batch adjacent writes, including both cells of wide glyphs. Cursor
+   * movement and merged display damage cannot identify the written cells. */
+  if(screen->callbacks && screen->callbacks->hyperlink_cells) {
+    if(screen->pending_scrollrect.start_row != -1)
+      vterm_screen_flush_damage(screen);
+    if(!screen->link_end || screen->link_row != pos.row || screen->link_end != pos.col) {
+      flush_link(screen);
+      screen->link_row = pos.row;
+      screen->link_start = pos.col;
+    }
+    screen->link_end = pos.col + info->width;
+  }
 
   /* Remove any wide glyph partially overwritten by this write. Damage the
    * complete old footprint, including a leading cell just outside the write. */
@@ -412,6 +435,10 @@ static void sb_pushline_from_row(VTermScreen *screen, int row, bool continuation
 static int premove(VTermRect rect, void *user)
 {
   VTermScreen *screen = user;
+
+  /* The history callback reads metadata before scrollrect moves the cells. */
+  if(screen->callbacks && screen->callbacks->hyperlink_cells)
+    vterm_screen_flush_damage(screen);
 
   if(screen->callbacks &&
      (screen->sb_push_compact_row || screen->callbacks->sb_pushline ||
@@ -1133,6 +1160,7 @@ static VTermScreen *screen_new(VTerm *vt)
   screen->callbacks = NULL;
   screen->cbdata    = NULL;
   screen->callbacks_has_pushline4 = false;
+  screen->link_end = 0;
   screen->sb_push_compact_row = NULL;
 
   screen->buffers[BUFIDX_PRIMARY] = alloc_buffer(screen, rows, cols);
@@ -1455,6 +1483,7 @@ void *vterm_screen_get_unrecognised_fbdata(VTermScreen *screen)
 
 void vterm_screen_flush_damage(VTermScreen *screen)
 {
+  flush_link(screen);
   if(screen->pending_scrollrect.start_row != -1) {
     vterm_scroll_rect(screen->pending_scrollrect, screen->pending_scroll_downward, screen->pending_scroll_rightward,
         moverect_user, erase_user, screen);

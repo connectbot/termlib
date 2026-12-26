@@ -822,6 +822,22 @@ internal class TerminalEmulatorImpl(
                     if (destRow in currentLines.indices && srcRow in currentLines.indices) {
                         // Publish the new row number when its cells are reconciled.
                         currentLines[destRow] = currentLines[srcRow]
+                        // Another run may be printed on the vacated row before
+                        // the snapshot worker sees the accompanying erase.
+                        if (srcRow !in dest.startRow until dest.endRow && currentLines[srcRow].semanticSegments.isNotEmpty()) {
+                            currentLines[srcRow] = currentLines[srcRow].copy(semanticSegments = emptyList())
+                        }
+                    }
+                }
+
+                // Pending ranges use the same coordinates as currentLines.
+                // Move them too, or a later write can inherit a stale target.
+                for (index in pendingSemanticSegments.indices.reversed()) {
+                    val segment = pendingSemanticSegments[index]
+                    if (segment.row in src.startRow until src.endRow) {
+                        pendingSemanticSegments[index] = segment.copy(row = segment.row + dest.startRow - src.startRow)
+                    } else if (segment.row in dest.startRow until dest.endRow) {
+                        pendingSemanticSegments.removeAt(index)
                     }
                 }
 
@@ -831,7 +847,7 @@ internal class TerminalEmulatorImpl(
                         val destRow = dest.startRow + key.row - src.startRow
                         if (destRow !in dest.startRow until dest.endRow) null else key.copy(row = destRow) to value
                     }
-                    semanticSegmentTexts.keys.removeAll { it.row in dest.startRow until dest.endRow }
+                    semanticSegmentTexts.keys.removeAll { it.row in dest.startRow until dest.endRow || it.row in src.startRow until src.endRow }
                     semanticSegmentTexts.putAll(movedTexts)
                 }
             }
@@ -1035,6 +1051,11 @@ internal class TerminalEmulatorImpl(
         }
     }
 
+    override fun onHyperlinkCells(row: Int, start: Int, end: Int) {
+        val segment = oscParser.hyperlinkCells(row, start, end) ?: return
+        addSemanticSegment(segment)
+    }
+
     private fun onOscSequence(command: Int, payload: String, cursorRow: Int, cursorCol: Int): Int {
         // Use the native cursor position from libvterm for OSC sequence processing
         val actions = synchronized(damageLock) {
@@ -1044,16 +1065,7 @@ internal class TerminalEmulatorImpl(
         synchronized(damageLock) {
             for (action in actions) {
                 when (action) {
-                    is OscParser.Action.AddSegment -> {
-                        addSemanticSegment(
-                            action.row,
-                            action.startCol,
-                            action.endCol,
-                            action.type,
-                            action.metadata,
-                            action.promptId,
-                        )
-                    }
+                    is OscParser.Action.AddSegment -> addSemanticSegment(action)
 
                     is OscParser.Action.SetCursorShape -> {
                         cursorShape = action.shape
@@ -1077,21 +1089,15 @@ internal class TerminalEmulatorImpl(
                 }
             }
         }
-        return 1
+        return if (command == 8 && oscParser.activeHyperlinkUrl != null) 2 else 1
     }
 
     /**
      * Apply a semantic segment immediately to the current line.
      * Segments are applied immediately so they can be properly shifted during scroll.
      */
-    private fun addSemanticSegment(
-        row: Int,
-        startCol: Int,
-        endCol: Int,
-        semanticType: SemanticType,
-        metadata: String?,
-        promptId: Int,
-    ) {
+    private fun addSemanticSegment(action: OscParser.Action.AddSegment) {
+        val (row, startCol, endCol, semanticType, metadata, promptId) = action
         synchronized(damageLock) {
             if (semanticType == SemanticType.COMMAND_FINISHED) outputJournal?.complete(promptId, metadata)
             // Apply immediately to currentLines so segments are shifted correctly during scroll
@@ -1106,22 +1112,12 @@ internal class TerminalEmulatorImpl(
                 semanticType = semanticType,
                 metadata = metadata,
                 promptId = promptId,
+                hyperlinkOccurrence = action.hyperlinkOccurrence,
             )
 
             val updatedSegments = (line.semanticSegments + newSegment).sortedBy { it.startCol }
-            currentLines = currentLines.toMutableList().apply {
-                this[row] = line.copy(semanticSegments = updatedSegments)
-            }
-            pendingSemanticSegments.add(
-                PendingSemanticSegment(
-                    row = row,
-                    startCol = startCol,
-                    endCol = endCol,
-                    semanticType = semanticType,
-                    metadata = metadata,
-                    promptId = promptId,
-                ),
-            )
+            currentLines[row] = line.copy(semanticSegments = updatedSegments)
+            pendingSemanticSegments.add(PendingSemanticSegment(row, newSegment))
 
             // Mark for update so processPendingUpdates runs
             propertyChanged = true
@@ -1216,29 +1212,14 @@ internal class TerminalEmulatorImpl(
      * Apply a semantic segment to a line.
      * The snapshot worker holds damageLock and has already fetched the line's text.
      */
-    private fun applySemanticSegment(segment: PendingSemanticSegment) {
-        val row = segment.row
-
-        // Ensure row is valid
-        if (row < 0 || row >= currentLines.size) {
-            return
+    private fun applySemanticSegment(pending: PendingSemanticSegment) {
+        val (row, newSegment) = pending
+        val line = currentLines.getOrNull(row) ?: return
+        if (newSegment.semanticType == SemanticType.HYPERLINK) {
+            if (!isValidCellRange(newSegment.startCol, newSegment.endCol, line.cells.size)) return
+            val linkedText = cellText(line.cells, newSegment.startCol, newSegment.endCol)
+            if (linkedText.all { it == '\u0000' }) return
         }
-
-        val line = currentLines[row]
-        if (segment.semanticType == SemanticType.HYPERLINK) {
-            if (!isValidCellRange(segment.startCol, segment.endCol, line.cells.size)) return
-            val linkedText = cellText(line.cells, segment.startCol, segment.endCol)
-            if (linkedText.all { it == '\u0000' || it.isWhitespace() }) return
-        }
-
-        // Create new segment
-        val newSegment = SemanticSegment(
-            startCol = segment.startCol,
-            endCol = segment.endCol,
-            semanticType = segment.semanticType,
-            metadata = segment.metadata,
-            promptId = segment.promptId,
-        )
 
         if (newSegment in line.semanticSegments) {
             storeSegmentTextLocked(row, newSegment, line)
@@ -1503,14 +1484,7 @@ private data class DamageRegion(
  * Segments are queued during OSC processing and applied during processPendingUpdates
  * when the actual text content is available.
  */
-private data class PendingSemanticSegment(
-    val row: Int,
-    val startCol: Int,
-    val endCol: Int,
-    val semanticType: SemanticType,
-    val metadata: String?,
-    val promptId: Int,
-)
+private data class PendingSemanticSegment(val row: Int, val segment: SemanticSegment)
 
 private data class SemanticSegmentKey(
     val row: Int,

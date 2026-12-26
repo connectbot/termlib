@@ -68,6 +68,7 @@ internal fun resolveTerminalLinks(
     includeAlternatives: Boolean = false,
 ): List<TerminalLinkOccurrence> {
     val links = mutableListOf<TerminalLinkOccurrence>()
+    val oscRanges = mutableMapOf<Long, MutableList<TerminalLinkRange>>()
     val occupied = mutableMapOf<Int, MutableList<IntRange>>()
     val screen = if (autoDetect) UrlRows(lines) else null
     lines.forEachIndexed { row, line ->
@@ -78,7 +79,16 @@ internal fun resolveTerminalLinks(
                 val end = segment.endCol.coerceAtMost(line.cells.size)
                 val url = segment.metadata
                 if (!url.isNullOrEmpty() && start < end) {
-                    links.add(TerminalLinkOccurrence(url, TerminalUrlSource.Osc8, listOf(TerminalLinkRange(row, start, end))))
+                    val range = TerminalLinkRange(row, start, end)
+                    val occurrence = segment.hyperlinkOccurrence
+                    if (occurrence == null) {
+                        links.add(TerminalLinkOccurrence(url, TerminalUrlSource.Osc8, listOf(range)))
+                    } else {
+                        val ranges = oscRanges.getOrPut(occurrence) {
+                            mutableListOf<TerminalLinkRange>().also { links.add(TerminalLinkOccurrence(url, TerminalUrlSource.Osc8, it)) }
+                        }
+                        ranges.add(range)
+                    }
                 }
             }
         }

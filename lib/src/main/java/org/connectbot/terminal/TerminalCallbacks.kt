@@ -27,6 +27,9 @@ package org.connectbot.terminal
  * returns.
  */
 internal interface TerminalCallbacks {
+    /** Half-open run of cells printed while an OSC 8 hyperlink was active. */
+    fun onHyperlinkCells(row: Int, start: Int, end: Int) = Unit
+
     /** Binary image transport. Result packs cursor rows/columns and reservation policy. */
     fun onImageFragment(kitty: Boolean, data: ByteArray, initial: Boolean, final: Boolean, row: Int, col: Int): Long = -1
 
@@ -138,7 +141,7 @@ internal interface TerminalCallbacks {
      * @param payload The payload string (e.g., "A" for OSC 133;A, "AddAnnotation=..." for OSC 1337)
      * @param cursorRow Current cursor row from native terminal
      * @param cursorCol Current cursor column from native terminal
-     * @return 1 if handled, 0 otherwise
+     * @return 2 to track OSC 8 cells, 1 if handled, 0 otherwise
      */
     fun onTextFragment(kind: Int, command: Int, data: ByteArray, initial: Boolean, final: Boolean, cursorRow: Int, cursorCol: Int): Int
 }

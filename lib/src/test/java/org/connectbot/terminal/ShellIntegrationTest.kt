@@ -128,6 +128,76 @@ class ShellIntegrationTest {
     }
 
     @Test
+    fun testOsc8CloseBeforeAndAfterNewline() {
+        val url = "https://example.org/"
+        for (suffix in listOf("\r\n${osc8End()}next line", "${osc8End()} (test page)\r\n")) {
+            val emulator = TerminalEmulatorFactory.create(initialRows = 3, initialCols = 30) as TerminalEmulatorImpl
+            try {
+                emulator.writeInput(">> ${osc8Start(url)}Open site$suffix".toByteArray())
+                val snapshot = getSnapshot(emulator)
+                for (col in 0 until snapshot.cols) {
+                    assertEquals(if (col in 3..11) url else null, snapshot.lines[0].getHyperlinkUrlAt(col))
+                    assertEquals(null, snapshot.lines[1].getHyperlinkUrlAt(col))
+                }
+            } finally {
+                emulator.close()
+            }
+        }
+    }
+
+    @Test
+    fun testOsc8WrapWithinFrameSkipsBordersAndAdjacentPanes() {
+        val url = "https://example.org/"
+        TerminalEmulatorFactory.create(initialRows = 4, initialCols = 30).use {
+            val terminal = it as TerminalEmulatorImpl
+            val frame = "left│........│right"
+            terminal.writeInput("$frame\r\n$frame\r\n$frame".toByteArray())
+            terminal.writeInput("\u001b[1;9H${osc8Start(url)}Open ".toByteArray())
+            terminal.writeInput("\u001b[2;6H表site${osc8End()}!!".toByteArray())
+            val snapshot = getSnapshot(terminal)
+            for (row in snapshot.lines.indices) {
+                for (col in 0 until snapshot.cols) {
+                    val linked = (row == 0 && col in 8..12) || (row == 1 && col in 5..10)
+                    assertEquals("($row,$col)", if (linked) url else null, snapshot.lines[row].getHyperlinkUrlAt(col))
+                }
+            }
+            assertEquals(listOf(url), terminal.getUrls().map { link -> link.url })
+            val screen = TerminalScreenState(snapshot)
+            assertEquals(url, screen.getHyperlinkUrlAt(1, 6))
+            assertEquals(null, screen.getHyperlinkUrlAt(0, 13, autoDetectUrls = true))
+            terminal.writeInput("\u001b[3;6H${osc8Start(url)}again${osc8End()}".toByteArray())
+            val review = TerminalReviewDocument(getSnapshot(terminal))
+            assertEquals(listOf("Open 表site", "again"), review.resolveLinks(autoDetect = false).map { link -> link.label })
+        }
+    }
+
+    @Test
+    fun testOsc8WrapAndScrollBeforeClose() {
+        val url = "https://example.org/"
+        TerminalEmulatorFactory.create(initialRows = 2, initialCols = 8).use {
+            val terminal = it as TerminalEmulatorImpl
+            terminal.writeInput("....${osc8Start(url)}Open site\r\n${osc8End()}plain".toByteArray())
+            val snapshot = getSnapshot(terminal)
+            assertEquals(url, snapshot.scrollback.single().getHyperlinkUrlAt(7))
+            assertEquals(url, snapshot.lines[0].getHyperlinkUrlAt(4))
+            assertEquals(null, snapshot.lines[0].getHyperlinkUrlAt(5))
+            assertEquals(null, snapshot.lines[1].getHyperlinkUrlAt(0))
+        }
+    }
+
+    @Test
+    fun testOsc8LongLabelSurvivesMultipleScrollsInOneRead() {
+        val url = "https://example.org/"
+        TerminalEmulatorFactory.create(initialRows = 2, initialCols = 6).use {
+            val terminal = it as TerminalEmulatorImpl
+            val label = "first-second-third-end"
+            terminal.writeInput("${osc8Start(url)}$label${osc8End()}".toByteArray())
+            val review = TerminalReviewDocument(getSnapshot(terminal))
+            assertEquals(label, review.resolveLinks(autoDetect = false).single().label)
+        }
+    }
+
+    @Test
     fun testOsc8BasicHyperlink() = runBlocking {
         val emulator = TerminalEmulatorFactory.create(
             initialRows = 10,

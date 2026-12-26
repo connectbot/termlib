@@ -73,6 +73,7 @@ struct CallbackCache {
     jmethodID clearScrollbackMethod{};
     jmethodID keyboardInputMethod{};
     jmethodID textFragmentMethod{};
+    jmethodID hyperlinkCellsMethod{};
     jmethodID imageFragmentMethod{};
     jmethodID imageEditMethod{};
     jmethodID imageQueryMethod{};
@@ -116,6 +117,7 @@ static bool initializeCallbackCache(JNIEnv* env) {
         "(IIILjava/nio/ByteBuffer;)I");
     cache.clearScrollbackMethod = env->GetMethodID(callbacksClass, "clearScrollback", "()I");
     cache.keyboardInputMethod = env->GetMethodID(callbacksClass, "onKeyboardInput", "([B)I");
+    cache.hyperlinkCellsMethod = env->GetMethodID(callbacksClass, "onHyperlinkCells", "(III)V");
     cache.textFragmentMethod = env->GetMethodID(callbacksClass, "onTextFragment", "(II[BZZII)I");
     cache.imageFragmentMethod = env->GetMethodID(callbacksClass, "onImageFragment", "(Z[BZZII)J");
     cache.imageEditMethod = env->GetMethodID(callbacksClass, "onImageEdit", "(IIIIIII)V");
@@ -178,6 +180,7 @@ Terminal::Terminal(JNIEnv* env, jobject callbacks, int rows, int cols)
     mPopScrollbackMethod = cache.popScrollbackMethod;
     mClearScrollbackMethod = cache.clearScrollbackMethod;
     mKeyboardInputMethod = cache.keyboardInputMethod;
+    mHyperlinkCellsMethod = cache.hyperlinkCellsMethod;
     mTextFragmentMethod = cache.textFragmentMethod;
     mImageFragmentMethod = cache.imageFragmentMethod;
     mImageEditMethod = cache.imageEditMethod;
@@ -681,9 +684,20 @@ int Terminal::termOscFallback(int command, VTermStringFragment frag, void* user)
     }
     VTermPos cursor{};
     vterm_state_get_cursorpos(vterm_obtain_state(term->mVt), &cursor);
-    if (frag.initial && command == 8) term->mOscCursorPos = cursor;
-    if (command == 8) cursor = term->mOscCursorPos;
-    return term->invokeTextFragment(0, command, frag, cursor.row, cursor.col);
+    // Publish the previous run before replacing its URL, even when two
+    // OSC sequences arrive in the same transport read.
+    if (command == 8 && frag.initial) vterm_screen_flush_damage(term->mVts);
+    int result = term->invokeTextFragment(0, command, frag, cursor.row, cursor.col);
+    if (command == 8 && frag.final)
+        term->mScreenCallbacks.hyperlink_cells = result == 2 ? termHyperlinkCells : nullptr;
+    return result;
+}
+
+void Terminal::termHyperlinkCells(int row, int start, int end, void* user) {
+    auto* term = static_cast<Terminal*>(user);
+    JNIEnv* env = term->mEnv;
+    if (env && !env->ExceptionCheck())
+        env->CallVoidMethod(term->mCallbacks, term->mHyperlinkCellsMethod, row, start, end);
 }
 
 jlong Terminal::imageFragment(bool kitty, VTermStringFragment frag) {

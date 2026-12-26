@@ -68,6 +68,8 @@ internal data class SemanticSegment(
     val semanticType: SemanticType,
     val metadata: String? = null,
     val promptId: Int = -1,
+    // Identifies one OSC 8 opening across rows and transport reads.
+    val hyperlinkOccurrence: Long? = null,
 ) {
     /**
      * Check if a column is within this segment's range.

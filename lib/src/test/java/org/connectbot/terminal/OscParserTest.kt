@@ -240,169 +240,34 @@ class OscParserTest {
     }
 
     @Test
-    fun testOsc8HyperlinkBasic() {
+    fun testOsc8TracksPrintedCellsUntilClosed() {
         val parser = OscParser()
-        val row = 5
-        val cols = 80
-
-        // Start hyperlink at col 0
-        var actions = parser.parse(8, ";https://example.com", row, 0, cols)
-        assertTrue(actions.isEmpty()) // No action yet, just state update
-
-        // End hyperlink at col 12 (after "Example Link")
-        actions = parser.parse(8, ";", row, 12, cols)
-        assertEquals(1, actions.size)
-        val action = actions[0] as OscParser.Action.AddSegment
-        assertEquals(SemanticType.HYPERLINK, action.type)
-        assertEquals(0, action.startCol)
-        assertEquals(12, action.endCol)
-        assertEquals("https://example.com", action.metadata)
+        for (params in listOf("", "id=link1", "id=link1:foo=bar")) {
+            val url = "https://example.com/path?query=value&foo=bar#section"
+            assertTrue(parser.parse(8, "$params;$url", 5, 0, 80).isEmpty())
+            val action = checkNotNull(parser.hyperlinkCells(5, 0, 12))
+            assertEquals(SemanticType.HYPERLINK, action.type)
+            assertEquals(0, action.startCol)
+            assertEquals(12, action.endCol)
+            assertEquals(url, action.metadata)
+            assertEquals(url, parser.hyperlinkCells(6, 4, 8)?.metadata)
+            assertTrue(parser.parse(8, ";", 7, 0, 80).isEmpty())
+            assertEquals(null, parser.hyperlinkCells(7, 0, 4))
+        }
     }
 
     @Test
-    fun testOsc8HyperlinkWithId() {
+    fun testOsc8ReplacementAndEmptyLinks() {
         val parser = OscParser()
-        val row = 5
-        val cols = 80
-
-        // Start hyperlink with id parameter
-        var actions = parser.parse(8, "id=link1;https://example.com", row, 0, cols)
-        assertTrue(actions.isEmpty())
-
-        // End hyperlink
-        actions = parser.parse(8, ";", row, 10, cols)
-        assertEquals(1, actions.size)
-        val action = actions[0] as OscParser.Action.AddSegment
-        assertEquals(SemanticType.HYPERLINK, action.type)
-        assertEquals("https://example.com", action.metadata)
-    }
-
-    @Test
-    fun testOsc8HyperlinkWithMultipleParams() {
-        val parser = OscParser()
-        val row = 5
-        val cols = 80
-
-        // Start hyperlink with multiple params (colon-separated)
-        var actions = parser.parse(8, "id=link1:foo=bar;https://example.com", row, 0, cols)
-        assertTrue(actions.isEmpty())
-
-        // End hyperlink
-        actions = parser.parse(8, ";", row, 8, cols)
-        assertEquals(1, actions.size)
-        val action = actions[0] as OscParser.Action.AddSegment
-        assertEquals(SemanticType.HYPERLINK, action.type)
-        assertEquals("https://example.com", action.metadata)
-    }
-
-    @Test
-    fun testOsc8HyperlinkNoEndMarker() {
-        val parser = OscParser()
-        val row = 5
-        val cols = 80
-
-        // Start hyperlink but never end it - no segment should be created
-        var actions = parser.parse(8, ";https://example.com", row, 0, cols)
-        assertTrue(actions.isEmpty())
-
-        // Start a new hyperlink on a different row (old one implicitly abandoned)
-        actions = parser.parse(8, ";https://other.com", row + 1, 5, cols)
-        assertTrue(actions.isEmpty())
-
-        // End the new hyperlink
-        actions = parser.parse(8, ";", row + 1, 15, cols)
-        assertEquals(1, actions.size)
-        val action = actions[0] as OscParser.Action.AddSegment
-        assertEquals("https://other.com", action.metadata)
-        assertEquals(5, action.startCol)
-        assertEquals(15, action.endCol)
-    }
-
-    @Test
-    fun testOsc8HyperlinkSameRowReplacement() {
-        val parser = OscParser()
-        val row = 5
-        val cols = 80
-
-        // Start hyperlink at col 0
-        var actions = parser.parse(8, ";https://first.com", row, 0, cols)
-        assertTrue(actions.isEmpty())
-
-        // Start another hyperlink at col 10 (should close first one)
-        actions = parser.parse(8, ";https://second.com", row, 10, cols)
-        assertEquals(1, actions.size)
-        val action = actions[0] as OscParser.Action.AddSegment
-        assertEquals("https://first.com", action.metadata)
-        assertEquals(0, action.startCol)
-        assertEquals(10, action.endCol)
-
-        // End the second hyperlink
-        actions = parser.parse(8, ";", row, 20, cols)
-        assertEquals(1, actions.size)
-        val action2 = actions[0] as OscParser.Action.AddSegment
-        assertEquals("https://second.com", action2.metadata)
-        assertEquals(10, action2.startCol)
-        assertEquals(20, action2.endCol)
-    }
-
-    @Test
-    fun testOsc8HyperlinkMissingSeparator() {
-        val parser = OscParser()
-        val row = 0
-        val cols = 80
-
-        // Missing semicolon separator should be ignored
-        val actions = parser.parse(8, "https://example.com", row, 0, cols)
-        assertTrue(actions.isEmpty())
-    }
-
-    @Test
-    fun testOsc8HyperlinkEmptyEndAtSameColumn() {
-        val parser = OscParser()
-        val row = 5
-        val cols = 80
-
-        // Start hyperlink at col 5
-        var actions = parser.parse(8, ";https://example.com", row, 5, cols)
-        assertTrue(actions.isEmpty())
-
-        // End hyperlink at same column (zero-width) - should not create segment
-        actions = parser.parse(8, ";", row, 5, cols)
-        assertTrue(actions.isEmpty())
-    }
-
-    @Test
-    fun testOsc8HyperlinkUrlWithSpecialChars() {
-        val parser = OscParser()
-        val row = 5
-        val cols = 80
-
-        // URL with query params and fragments
-        val complexUrl = "https://example.com/path?query=value&foo=bar#section"
-        var actions = parser.parse(8, ";$complexUrl", row, 0, cols)
-        assertTrue(actions.isEmpty())
-
-        actions = parser.parse(8, ";", row, 20, cols)
-        assertEquals(1, actions.size)
-        val action = actions[0] as OscParser.Action.AddSegment
-        assertEquals(complexUrl, action.metadata)
-    }
-
-    @Test
-    fun testOsc8HyperlinkFileUrl() {
-        val parser = OscParser()
-        val row = 5
-        val cols = 80
-
-        // File URL (common for local links in terminal)
-        val fileUrl = "file:///home/user/document.txt"
-        var actions = parser.parse(8, ";$fileUrl", row, 0, cols)
-        assertTrue(actions.isEmpty())
-
-        actions = parser.parse(8, ";", row, 12, cols)
-        assertEquals(1, actions.size)
-        val action = actions[0] as OscParser.Action.AddSegment
-        assertEquals(fileUrl, action.metadata)
+        assertTrue(parser.parse(8, "missing separator", 5, 0, 80).isEmpty())
+        assertEquals(null, parser.hyperlinkCells(5, 0, 10))
+        parser.parse(8, ";https://first.com", 5, 0, 80)
+        assertEquals("https://first.com", parser.hyperlinkCells(5, 0, 10)?.metadata)
+        parser.parse(8, ";file:///home/user/document.txt", 5, 10, 80)
+        assertEquals("file:///home/user/document.txt", parser.hyperlinkCells(5, 10, 20)?.metadata)
+        assertTrue(parser.parse(8, ";https://empty.com", 6, 5, 80).isEmpty())
+        assertTrue(parser.parse(8, ";", 6, 5, 80).isEmpty())
+        assertEquals(null, parser.hyperlinkCells(6, 5, 6))
     }
 
     @Test
