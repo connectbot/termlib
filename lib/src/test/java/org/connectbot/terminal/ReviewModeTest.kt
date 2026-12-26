@@ -34,6 +34,27 @@ class ReviewModeTest {
         return null
     }
 
+    @Test fun focusingRowAfterEmulatorSwitchReviewsOnlyTheDisplayedTerminal() {
+        val current = mutableStateOf(TerminalEmulatorFactory.create())
+        lateinit var root: View
+        lateinit var controller: TerminalAccessibilityController
+        rule.setContent {
+            root = LocalView.current
+            TerminalWithAccessibility(
+                current.value,
+                forceAccessibilityEnabled = true,
+                onAccessibilityControllerAvailable = { controller = it },
+            )
+        }
+        val first = rule.runOnIdle { controller }
+        rule.runOnIdle { current.value = TerminalEmulatorFactory.create() }
+        rule.runOnIdle {
+            assertTrue(bridge(root)!!.focusRow(0))
+            assertTrue(controller.isReviewing)
+            assertFalse(first.isReviewing)
+        }
+    }
+
     @Test fun nativeProviderFreezesWhileLiveTerminalContinues() {
         val emulator = TerminalEmulatorFactory.create(initialRows = 10, initialCols = 40) as TerminalEmulatorImpl
         lateinit var root: View
