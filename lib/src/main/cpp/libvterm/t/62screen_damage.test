@@ -153,3 +153,35 @@ DAMAGEFLUSH
   moverect 1..25,0..80 -> 0..24,0..80
   damage 24..25,0..80
   ?screen_row 23 = "ABE"
+
+!Resize clears pending scrollrect and damage from previous dimensions
+RESET
+  damage 0..25,0..80
+DAMAGEMERGE SCROLL
+PUSH "\e[25;1H\n"
+  sb_pushline 80 =
+RESIZE 3,10
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+  sb_pushline 80 =
+DAMAGEFLUSH
+  damage 0..3,0..10

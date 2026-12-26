@@ -67,6 +67,9 @@ PUSH "\e[3X"
 # ECH more columns than there are should be bounded
 PUSH "\e[100X"
   erase 0..1,1..80
+# ECH with maximum CSI parameter should not overflow
+PUSH "\e[3G\e[2147483646X"
+  erase 0..1,2..80
 
 !IL
 RESET

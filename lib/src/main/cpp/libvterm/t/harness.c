@@ -642,7 +642,7 @@ VTermScreenCallbacks screen_cbs = {
 
 int main(int argc, char **argv)
 {
-  char line[1024] = {0};
+  char line[16384] = {0};
   int flag;
 
   int err;

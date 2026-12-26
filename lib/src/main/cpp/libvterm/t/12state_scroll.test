@@ -158,3 +158,11 @@ PUSH "\e[5;5H"
   ?cursor = 4,4
 PUSH "\e[r"
   ?cursor = 0,0
+
+!DECSLRM rejects left margin at or past right edge when right margin is omitted
+RESET
+  erase 0..25,0..80
+PUSH "\e[?69h\e[81s\e[?6h"
+  ?cursor = 0,0
+PUSH "\eP\$qs\e\\"
+  output "\eP1\$r1;80s\e\\"

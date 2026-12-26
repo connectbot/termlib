@@ -37,6 +37,14 @@ Additional Vim backports:
 * 9.2.0990: reset scroll regions invalidated by resize and reject empty or
   inverted scroll rectangles.
   https://github.com/vim/vim/commit/cb34d15aeae530d6803ef4aa0618ec5b430df911
+* Additional memory-safety guards for wide-glyph REP at the right margin,
+  UTF-8 decode output bounds when an invalid sequence is interrupted by ASCII,
+  clamping restored DECRC cursor coordinates after resize or line-width
+  changes, double-width lines on 1-column screens, string fragment underflow
+  when ESC precedes NUL/DEL/C0 in string states, SGR 38/48/4 argument bounds,
+  DECSLRM right-edge validation, stale resize damage/scrollrect state, CSI
+  cursor/erase integer overflow, UTF-8 mouse encoding buffer sizing, and
+  public screen query / vsprintf bounds.
 
 Validation:
 
