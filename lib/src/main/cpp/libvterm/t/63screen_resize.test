@@ -132,3 +132,19 @@ RESIZE 30,80
   ?screen_row 0 = "Alt screen"
 PUSH "\e[?1049l"
   ?screen_row 0 = "Main screen"
+
+!DECRC clamps saved cursor after shrink
+RESET
+RESIZE 24,80
+PUSH "\e[24;80H\e7"
+RESIZE 3,10
+PUSH "\e8x"
+  ?cursor = 2,9
+  ?screen_chars 2,9,3,10 = "x"
+
+!DECRC clamps saved cursor on double-width line
+RESET
+RESIZE 10,20
+PUSH "\e[1;18H\e7\e#6\e8x"
+  ?cursor = 0,9
+  ?screen_chars 0,9,1,10 = "x"

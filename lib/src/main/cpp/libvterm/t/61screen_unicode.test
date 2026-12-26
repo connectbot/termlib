@@ -57,3 +57,18 @@ RESET
 PUSH "\e[80G\xEF\xBC\x90"
   ?screen_cell 0,79 = {} width=1 attrs={} fg=rgb(240,240,240) bg=rgb(0,0,0)
   ?screen_cell 1,0 = {0xff10} width=2 attrs={} fg=rgb(240,240,240) bg=rgb(0,0,0)
+
+!REP of double-width glyph at right edge does not overflow
+RESET
+RESIZE 24,80
+PUSH "\e[24;78H\xE4\xB8\x80\e[b"
+  ?screen_cell 23,77 = {0x4e00} width=2 attrs={} fg=rgb(240,240,240) bg=rgb(0,0,0)
+  ?screen_cell 23,79 = {} width=1 attrs={} fg=rgb(240,240,240) bg=rgb(0,0,0)
+
+!UTF-8 invalid lead byte followed by ASCII at tmpbuffer boundary
+RESET
+RESIZE 24,80
+PUSH ("a" x 4095) . "\xC3a"
+  ?screen_cell 23,14 = {0x61} width=1 attrs={} fg=rgb(240,240,240) bg=rgb(0,0,0)
+  ?screen_cell 23,15 = {0xfffd} width=1 attrs={} fg=rgb(240,240,240) bg=rgb(0,0,0)
+  ?screen_cell 23,16 = {0x61} width=1 attrs={} fg=rgb(240,240,240) bg=rgb(0,0,0)

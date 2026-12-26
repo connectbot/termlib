@@ -163,6 +163,18 @@ PUSH "\e[999G"
 PUSH "\e[99;99H"
   ?cursor = 24,79
 
+!Large CSI cursor counts do not overflow
+PUSH "\e[5;5H\e[2147483646B"
+  ?cursor = 24,4
+PUSH "\e[5;5H\e[2147483646C"
+  ?cursor = 4,79
+PUSH "\e[5;5H\e[2147483646E"
+  ?cursor = 24,0
+PUSH "\e[5;5H\e[2147483646a"
+  ?cursor = 4,79
+PUSH "\e[5;5H\e[2147483646e"
+  ?cursor = 24,4
+
 RESET
 
 !Horizontal Position Absolute
