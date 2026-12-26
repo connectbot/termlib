@@ -85,9 +85,25 @@ Keyboard → TerminalEmulator.dispatchKey() → libvterm → onKeyboardInput() �
 
 Changes since 0.4.0.
 
-[Compare source versions](https://github.com/connectbot/termlib/compare/0.4.0...aa1a2cfe4e6b6754b4d90c4837f199ea0a8e7532)
+[Compare source versions](https://github.com/connectbot/termlib/compare/0.4.0...6af1dc83c5f120eef67767d50ab04429141f7f54)
 
 ### Terminal
 
 No public API signature changes.
+
+### Release notes
+
+### Fixed
+- OSC 8 links retain their tap targets across newlines, wrapping, and cursor jumps inside panes.
+
+[0.4.0]: https://github.com/connectbot/termlib/compare/0.3.16...0.4.0
+[0.3.15]: https://github.com/connectbot/termlib/compare/0.3.14...0.3.15
+[0.3.14]: https://github.com/connectbot/termlib/compare/0.3.13...0.3.14
+[0.3.13]: https://github.com/connectbot/termlib/compare/0.3.12...0.3.13
+[0.3.12]: https://github.com/connectbot/termlib/compare/0.3.11...0.3.12
+[0.3.11]: https://github.com/connectbot/termlib/compare/0.3.10...0.3.11
+[0.3.10]: https://github.com/connectbot/termlib/compare/0.3.9...0.3.10
+[0.3.9]: https://github.com/connectbot/termlib/compare/0.3.8...0.3.9
+
+[View changelog](https://github.com/connectbot/termlib/blob/6af1dc83c5f120eef67767d50ab04429141f7f54/CHANGELOG.md)
 <!-- END DOCS API CHANGES -->
