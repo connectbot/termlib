@@ -133,6 +133,23 @@ RESIZE 30,80
 PUSH "\e[?1049l"
   ?screen_row 0 = "Main screen"
 
+!Resize under altscreen keeps main screen lines and cursor
+RESET
+RESIZE 5,20
+WANTSCREEN ab
+PUSH "one\r\ntwo\r\nthree\r\nfour\r\n> "
+PUSH "\e[?1049h\e[HAlt 1\r\nAlt 2\r\nAlt 3"
+RESIZE 2,20
+  sb_pushline 20 = 6F 6E 65
+  sb_pushline 20 = 74 77 6F
+  sb_pushline 20 = 74 68 72 65 65
+  ?screen_row 0 = "Alt 2"
+PUSH "\e[?1049l"
+  ?screen_row 0 = "four"
+  ?screen_row 1 = "> "
+  ?cursor = 1,2
+WANTSCREEN -ab
+
 !DECRC clamps saved cursor after shrink
 RESET
 RESIZE 24,80

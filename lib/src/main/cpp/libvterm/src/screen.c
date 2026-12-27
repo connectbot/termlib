@@ -968,11 +968,17 @@ static void resize_buffer(VTermScreen *screen, int bufidx, int new_rows, int new
   if(old_row >= 0 && bufidx == BUFIDX_PRIMARY) {
     /* Push spare lines to scrollback buffer */
     if((screen->callbacks && screen->callbacks->sb_pushline) ||
-          (screen->callbacks_has_pushline4 && screen->callbacks && screen->callbacks->sb_pushline4))
+          (screen->callbacks_has_pushline4 && screen->callbacks && screen->callbacks->sb_pushline4)) {
+      /* The lines come from the buffer that is being resized. That isn't
+       * the active one while the altscreen is on. */
+      ScreenCell *active_buffer = screen->buffer;
+      screen->buffer = old_buffer;
       for(int row = 0; row <= old_row; row++) {
         const VTermLineInfo *lineinfo = old_lineinfo + row;
         sb_pushline_from_row(screen, row, lineinfo->continuation);
       }
+      screen->buffer = active_buffer;
+    }
     if(active)
       statefields->pos.row -= (old_row + 1);
   }
@@ -1073,7 +1079,22 @@ static int resize(int new_rows, int new_cols, VTermStateFields *fields, void *us
     screen->sb_buffer = vterm_allocator_malloc(screen->vt, sizeof(VTermScreenCell) * new_cols);
   }
 
-  resize_buffer(screen, 0, new_rows, new_cols, !altscreen_active, fields);
+  if(altscreen_active) {
+    /* The primary buffer moves together with the cursor that returns to it
+     * when the altscreen is left, just as if the altscreen wasn't there. The
+     * saved position may be out of bounds since an earlier resize. */
+    VTermPos pos = fields->pos;
+    fields->pos = fields->saved_pos;
+    if(fields->pos.row >= old_rows) fields->pos.row = old_rows - 1;
+    if(fields->pos.row < 0)         fields->pos.row = 0;
+    if(fields->pos.col >= old_cols) fields->pos.col = old_cols - 1;
+    if(fields->pos.col < 0)         fields->pos.col = 0;
+    resize_buffer(screen, 0, new_rows, new_cols, true, fields);
+    fields->saved_pos = fields->pos;
+    fields->pos = pos;
+  }
+  else
+    resize_buffer(screen, 0, new_rows, new_cols, true, fields);
   if(screen->buffers[BUFIDX_ALTSCREEN])
     resize_buffer(screen, 1, new_rows, new_cols, altscreen_active, fields);
   else if(new_rows != old_rows) {
