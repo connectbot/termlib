@@ -6,8 +6,19 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 <!-- Add user-facing changes here; use ## [version] headings when releasing. -->
 
+## [0.5.2][0.5.2]
+
 ### Fixed
-- Restore Gboard voice input in compose mode using a filter field. Normal terminal input still suppresses suggestions. Neither mode explicitly requests that keyboards disable personalized learning.
+- Restore Gboard voice typing in compose mode
+
+### Changed
+- Gboard now skips autocorrection in compose mode by default
+- Both modes now let keyboards decide whether to learn typed text
+
+## [0.5.1][0.5.1]
+
+### Fixed
+- Keep input and accessibility review on the active terminal
 
 ## [0.5.0][0.5.0]
 
@@ -103,6 +114,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - Update AndroidX Core from 1.19.0 to 1.19.1
 
 
+[0.5.2]: https://github.com/connectbot/termlib/compare/0.5.1...0.5.2
+[0.5.1]: https://github.com/connectbot/termlib/compare/0.5.0...0.5.1
 [0.5.0]: https://github.com/connectbot/termlib/compare/0.4.0...0.5.0
 [0.4.0]: https://github.com/connectbot/termlib/compare/0.3.16...0.4.0
 [0.3.15]: https://github.com/connectbot/termlib/compare/0.3.14...0.3.15
