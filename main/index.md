@@ -85,7 +85,7 @@ Keyboard → TerminalEmulator.dispatchKey() → libvterm → onKeyboardInput() �
 
 Changes since 0.5.1.
 
-[Compare source versions](https://github.com/connectbot/termlib/compare/0.5.1...d394cff44f63f372a4d51fb81ff47a0501fc1050)
+[Compare source versions](https://github.com/connectbot/termlib/compare/0.5.1...fffe07b92b16ef1569ef43d042a7071b4b41abd6)
 
 ### Terminal
 
@@ -106,5 +106,5 @@ No public API signature changes.
 [0.3.10]: https://github.com/connectbot/termlib/compare/0.3.9...0.3.10
 [0.3.9]: https://github.com/connectbot/termlib/compare/0.3.8...0.3.9
 
-[View changelog](https://github.com/connectbot/termlib/blob/d394cff44f63f372a4d51fb81ff47a0501fc1050/CHANGELOG.md)
+[View changelog](https://github.com/connectbot/termlib/blob/fffe07b92b16ef1569ef43d042a7071b4b41abd6/CHANGELOG.md)
 <!-- END DOCS API CHANGES -->
