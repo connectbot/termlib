@@ -6,6 +6,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 <!-- Add user-facing changes here; use ## [version] headings when releasing. -->
 
+### Fixed
+- Restore Gboard voice input in compose mode using a filter field. Keyboards may still learn text entered in this mode. Normal terminal input continues to request no personalized learning.
+
 ## [0.5.0][0.5.0]
 
 ### Added

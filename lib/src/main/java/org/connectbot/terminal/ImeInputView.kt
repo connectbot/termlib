@@ -171,27 +171,28 @@ internal class ImeInputView(
 
     @SuppressLint("InlinedApi") // The learning flag is a constant bit. Older IMEs can ignore it.
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
-        // Terminal input can include passwords even in compose mode.
         outAttrs.imeOptions = outAttrs.imeOptions or
             EditorInfo.IME_FLAG_NO_EXTRACT_UI or
             EditorInfo.IME_FLAG_NO_ENTER_ACTION or
-            EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or
             EditorInfo.IME_ACTION_NONE
 
         val useFullEditor = isComposeModeActive && shortcutInputMode != ImeShortcutInputMode.TYPE_NULL
         if (useFullEditor) {
-            // Compose mode: allow voice input and IME suggestions.
-            // TYPE_CLASS_TEXT without NO_SUGGESTIONS keeps the suggestion strip (and its
-            // microphone button) visible. fullEditor=true makes BaseInputConnection provide
-            // a real Editable so getExtractedText() returns non-null (required by Gboard
-            // for voice input).
-            outAttrs.inputType = EditorInfo.TYPE_CLASS_TEXT
+            // Gboard treats NO_PERSONALIZED_LEARNING as incognito and disables dictation.
+            // Filter fields keep the suggestion strip available while Gboard 15.1 defaults
+            // to skipping autocorrection and learning. Other keyboards may still learn
+            // sensitive terminal input (#466). Voice input also needs a full editor so
+            // getExtractedText() can return the editable text.
+            outAttrs.inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_FILTER
             if (shortcutInputMode == ImeShortcutInputMode.FORCE_ASCII) {
                 outAttrs.imeOptions = outAttrs.imeOptions or EditorInfo.IME_FLAG_FORCE_ASCII
             }
             outAttrs.initialSelStart = 0
             outAttrs.initialSelEnd = 0
         } else {
+            // Keep the explicit learning opt-out for normal input and raw shortcuts.
+            outAttrs.imeOptions = outAttrs.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+
             // Normal terminal mode:
             // - TYPE_TEXT_VARIATION_PASSWORD: Shows password-style keyboard with number rows
             // - TYPE_TEXT_VARIATION_VISIBLE_PASSWORD: Keeps text visible (we handle display ourselves)
