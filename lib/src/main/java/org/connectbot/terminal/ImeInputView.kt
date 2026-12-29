@@ -16,7 +16,6 @@
  */
 package org.connectbot.terminal
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Rect
 import android.os.Build
@@ -169,7 +168,6 @@ internal class ImeInputView(
         super.onDetachedFromWindow()
     }
 
-    @SuppressLint("InlinedApi") // The learning flag is a constant bit. Older IMEs can ignore it.
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
         outAttrs.imeOptions = outAttrs.imeOptions or
             EditorInfo.IME_FLAG_NO_EXTRACT_UI or
@@ -190,10 +188,7 @@ internal class ImeInputView(
             outAttrs.initialSelStart = 0
             outAttrs.initialSelEnd = 0
         } else {
-            // Keep the explicit learning opt-out for normal input and raw shortcuts.
-            outAttrs.imeOptions = outAttrs.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-
-            // Normal terminal mode:
+            // Normal terminal input and raw shortcuts suppress suggestions.
             // - TYPE_TEXT_VARIATION_PASSWORD: Shows password-style keyboard with number rows
             // - TYPE_TEXT_VARIATION_VISIBLE_PASSWORD: Keeps text visible (we handle display ourselves)
             // - TYPE_TEXT_FLAG_NO_SUGGESTIONS: Disables autocomplete/suggestions
