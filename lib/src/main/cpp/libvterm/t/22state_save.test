@@ -62,3 +62,34 @@ PUSH "\e[?1048l"
   settermprop 2 true
   settermprop 7 1
   ?cursor = 5,9
+
+!DECSC in altscreen keeps the cursor of the main screen
+PUSH "\e[3;4H\e[?1049h"
+  settermprop 3 true
+PUSH "\e[8;9H\e7\e[H"
+  ?cursor = 0,0
+PUSH "\e8"
+  settermprop 1 true
+  settermprop 2 true
+  settermprop 7 1
+  ?cursor = 7,8
+PUSH "\e[?1049l"
+  settermprop 3 false
+  settermprop 1 true
+  settermprop 2 true
+  settermprop 7 1
+  ?cursor = 2,3
+
+!DECRC in altscreen without DECSC there
+PUSH "\e[3;4H\e[?1049h\e[H\e8"
+  settermprop 3 true
+  settermprop 1 true
+  settermprop 2 true
+  settermprop 7 1
+  ?cursor = 2,3
+PUSH "\e[?1049l"
+  settermprop 3 false
+  settermprop 1 true
+  settermprop 2 true
+  settermprop 7 1
+  ?cursor = 2,3

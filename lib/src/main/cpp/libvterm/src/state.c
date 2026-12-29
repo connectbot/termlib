@@ -594,18 +594,20 @@ static int settermprop_string(VTermState *state, VTermProp prop, VTermStringFrag
 
 static void savecursor(VTermState *state, int save)
 {
+  int idx = state->mode.alt_screen ? BUFIDX_ALTSCREEN : BUFIDX_PRIMARY;
+
   if(save) {
-    state->saved.pos = state->pos;
-    state->saved.mode.cursor_visible = state->mode.cursor_visible;
-    state->saved.mode.cursor_blink   = state->mode.cursor_blink;
-    state->saved.mode.cursor_shape   = state->mode.cursor_shape;
+    state->saved[idx].pos = state->pos;
+    state->saved[idx].mode.cursor_visible = state->mode.cursor_visible;
+    state->saved[idx].mode.cursor_blink   = state->mode.cursor_blink;
+    state->saved[idx].mode.cursor_shape   = state->mode.cursor_shape;
 
     vterm_state_savepen(state, 1);
   }
   else {
     VTermPos oldpos = state->pos;
 
-    state->pos = state->saved.pos;
+    state->pos = state->saved[idx].pos;
     // A resize or a change in line width can invalidate the saved position.
     if(state->pos.row < 0)
       state->pos.row = 0;
@@ -616,9 +618,9 @@ static void savecursor(VTermState *state, int save)
     else if(state->pos.col >= THISROWWIDTH(state))
       state->pos.col = THISROWWIDTH(state) - 1;
 
-    settermprop_bool(state, VTERM_PROP_CURSORVISIBLE, state->saved.mode.cursor_visible);
-    settermprop_bool(state, VTERM_PROP_CURSORBLINK,   state->saved.mode.cursor_blink);
-    settermprop_int (state, VTERM_PROP_CURSORSHAPE,   state->saved.mode.cursor_shape);
+    settermprop_bool(state, VTERM_PROP_CURSORVISIBLE, state->saved[idx].mode.cursor_visible);
+    settermprop_bool(state, VTERM_PROP_CURSORBLINK,   state->saved[idx].mode.cursor_blink);
+    settermprop_int (state, VTERM_PROP_CURSORSHAPE,   state->saved[idx].mode.cursor_shape);
 
     vterm_state_savepen(state, 0);
 
@@ -865,8 +867,13 @@ static void set_dec_mode(VTermState *state, int num, int val)
     break;
 
   case 1049:
+    /* The cursor belongs to the primary screen, so it's saved before leaving
+     * that one, and restored after returning to it */
+    if(val)
+      savecursor(state, 1);
     settermprop_bool(state, VTERM_PROP_ALTSCREEN, val);
-    savecursor(state, val);
+    if(!val)
+      savecursor(state, 0);
     break;
 
   case 2004:
@@ -2062,13 +2069,13 @@ static int on_resize(int rows, int cols, void *user)
   VTermStateFields fields = {
     .pos       = state->pos,
     .lineinfos = { [0] = state->lineinfos[0], [1] = state->lineinfos[1] },
-    .saved_pos = state->saved.pos,
+    .saved_pos = state->saved[BUFIDX_PRIMARY].pos,
   };
 
   if(state->callbacks && state->callbacks->resize) {
     (*state->callbacks->resize)(rows, cols, &fields, state->cbdata);
     state->pos = fields.pos;
-    state->saved.pos = fields.saved_pos;
+    state->saved[BUFIDX_PRIMARY].pos = fields.saved_pos;
 
     state->lineinfos[0] = fields.lineinfos[0];
     state->lineinfos[1] = fields.lineinfos[1];
@@ -2301,6 +2308,10 @@ int vterm_state_set_termprop(VTermState *state, VTermProp prop, VTermValue *val)
     state->mode.screen = val->boolean;
     return 1;
   case VTERM_PROP_ALTSCREEN:
+    /* Restoring without having saved anything there gives what the primary
+     * screen has saved */
+    if(val->boolean && !state->mode.alt_screen)
+      state->saved[BUFIDX_ALTSCREEN] = state->saved[BUFIDX_PRIMARY];
     state->mode.alt_screen = val->boolean;
     state->lineinfo = state->lineinfos[state->mode.alt_screen ? BUFIDX_ALTSCREEN : BUFIDX_PRIMARY];
     if(state->mode.alt_screen) {

@@ -156,7 +156,9 @@ struct VTermState
 
   unsigned int protected_cell : 1;
 
-  /* Saved state under DEC mode 1048/1049 */
+  /* Saved state under DECSC and DEC mode 1048/1049. Each screen has its own, as
+   * in xterm: whatever a program saves on the altscreen must not change where
+   * the primary screen's cursor returns to */
   struct {
     VTermPos pos;
     struct VTermPen pen;
@@ -166,7 +168,7 @@ struct VTermState
       unsigned int cursor_blink:1;
       unsigned int cursor_shape:2;
     } mode;
-  } saved;
+  } saved[2]; /* by BUFIDX_* */
 
   /* Temporary state for DECRQSS parsing */
   union {

@@ -187,11 +187,13 @@ INTERNAL void vterm_state_resetpen(VTermState *state)
 
 INTERNAL void vterm_state_savepen(VTermState *state, int save)
 {
+  int idx = state->mode.alt_screen ? BUFIDX_ALTSCREEN : BUFIDX_PRIMARY;
+
   if(save) {
-    state->saved.pen = state->pen;
+    state->saved[idx].pen = state->pen;
   }
   else {
-    state->pen = state->saved.pen;
+    state->pen = state->saved[idx].pen;
 
     setpenattr_bool(state, VTERM_ATTR_BOLD,      state->pen.bold);
     setpenattr_int (state, VTERM_ATTR_UNDERLINE, state->pen.underline);
