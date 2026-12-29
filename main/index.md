@@ -85,9 +85,26 @@ Keyboard → TerminalEmulator.dispatchKey() → libvterm → onKeyboardInput() �
 
 Changes since 0.5.1.
 
-[Compare source versions](https://github.com/connectbot/termlib/compare/0.5.1...16537ff086cac6e513f5c46a701bb71b05b47353)
+[Compare source versions](https://github.com/connectbot/termlib/compare/0.5.1...d394cff44f63f372a4d51fb81ff47a0501fc1050)
 
 ### Terminal
 
 No public API signature changes.
+
+### Release notes
+
+### Fixed
+- Restore Gboard voice input in compose mode using a filter field. Normal terminal input still suppresses suggestions. Neither mode explicitly requests that keyboards disable personalized learning.
+
+[0.5.0]: https://github.com/connectbot/termlib/compare/0.4.0...0.5.0
+[0.4.0]: https://github.com/connectbot/termlib/compare/0.3.16...0.4.0
+[0.3.15]: https://github.com/connectbot/termlib/compare/0.3.14...0.3.15
+[0.3.14]: https://github.com/connectbot/termlib/compare/0.3.13...0.3.14
+[0.3.13]: https://github.com/connectbot/termlib/compare/0.3.12...0.3.13
+[0.3.12]: https://github.com/connectbot/termlib/compare/0.3.11...0.3.12
+[0.3.11]: https://github.com/connectbot/termlib/compare/0.3.10...0.3.11
+[0.3.10]: https://github.com/connectbot/termlib/compare/0.3.9...0.3.10
+[0.3.9]: https://github.com/connectbot/termlib/compare/0.3.8...0.3.9
+
+[View changelog](https://github.com/connectbot/termlib/blob/d394cff44f63f372a4d51fb81ff47a0501fc1050/CHANGELOG.md)
 <!-- END DOCS API CHANGES -->
