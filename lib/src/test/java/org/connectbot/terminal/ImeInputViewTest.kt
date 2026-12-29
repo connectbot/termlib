@@ -83,13 +83,22 @@ class ImeInputViewTest {
     }
 
     @Test
-    fun testRequestsNoPersonalizedLearningInBothInputModes() {
-        for (composeMode in listOf(false, true)) {
-            val view = makeView()
+    fun testImeToggleSwitchesBetweenFilterAndRawInput() {
+        val view = makeView()
+        for (composeMode in listOf(false, true, false)) {
             view.isComposeModeActive = composeMode
             val attrs = EditorInfo()
-            view.onCreateInputConnection(attrs)
-            assertTrue("composeMode=$composeMode", attrs.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0)
+            val connection = view.onCreateInputConnection(attrs)
+            assertEquals(0, attrs.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
+            if (composeMode) {
+                assertEquals(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_FILTER, attrs.inputType)
+                assertEquals(0, attrs.imeOptions and EditorInfo.IME_FLAG_FORCE_ASCII)
+                val extracted = connection.getExtractedText(ExtractedTextRequest(), InputConnection.GET_EXTRACTED_TEXT_MONITOR)
+                assertEquals("", extracted?.text?.toString())
+            } else {
+                assertEquals(InputType.TYPE_NULL, attrs.inputType and InputType.TYPE_MASK_CLASS)
+                assertTrue(attrs.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0)
+            }
         }
     }
 
@@ -301,12 +310,15 @@ class ImeInputViewTest {
         drainMainLooper()
 
         assertEquals(InputType.TYPE_NULL, shortcutAttrs.inputType and InputType.TYPE_MASK_CLASS)
+        assertTrue(shortcutAttrs.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0)
+        assertEquals(0, shortcutAttrs.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
         assertTrue(capture.outputs.flatMap { it.toList() }.contains(0x01.toByte()))
         assertEquals(2, capture.restartRequests.size)
 
         val restoredAttrs = EditorInfo()
         capture.view.onCreateInputConnection(restoredAttrs)
-        assertEquals(InputType.TYPE_CLASS_TEXT, restoredAttrs.inputType and InputType.TYPE_MASK_CLASS)
+        assertEquals(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_FILTER, restoredAttrs.inputType)
+        assertEquals(0, restoredAttrs.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
         assertEquals("", initialConnection?.getEditable()?.toString())
     }
 
