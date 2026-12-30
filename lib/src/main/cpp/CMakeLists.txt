@@ -25,6 +25,27 @@ target_compile_definitions(vterm PRIVATE
 
 set_target_properties(vterm PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+set(CB_HARDENING_FLAGS
+    -fstack-protector-strong
+    -ftrivial-auto-var-init=zero
+    -fvisibility=hidden
+)
+
+if(CMAKE_C_COMPILER_ID MATCHES "Clang")
+    list(APPEND CB_HARDENING_FLAGS
+        -fsanitize=bounds,signed-integer-overflow
+        -fsanitize-trap=bounds,signed-integer-overflow
+    )
+endif()
+
+if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
+    list(APPEND CB_HARDENING_FLAGS
+        -mbranch-protection=standard
+    )
+endif()
+
+target_compile_options(vterm PRIVATE ${CB_HARDENING_FLAGS})
+
 # JNI wrapper library
 add_library(jni_cb_term SHARED
     ${CMAKE_CURRENT_SOURCE_DIR}/Terminal.cpp
@@ -35,9 +56,17 @@ target_include_directories(jni_cb_term PRIVATE
 )
 
 target_compile_features(jni_cb_term PRIVATE cxx_std_17)
+target_compile_options(jni_cb_term PRIVATE ${CB_HARDENING_FLAGS})
 
 if(ANDROID)
-    target_link_options(jni_cb_term PRIVATE "-Wl,-z,max-page-size=16384")
+    target_compile_definitions(jni_cb_term PRIVATE
+        _LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST
+    )
+
+    target_link_options(jni_cb_term PRIVATE
+        "-Wl,-z,max-page-size=16384"
+        "-Wl,-z,relro,-z,now"
+    )
 
     target_link_libraries(jni_cb_term
         vterm
