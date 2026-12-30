@@ -21,7 +21,9 @@ static void rect_clip(VTermRect *dst, VTermRect *bounds)
   if(dst->start_col < bounds->start_col) dst->start_col = bounds->start_col;
   if(dst->end_row   > bounds->end_row)   dst->end_row   = bounds->end_row;
   if(dst->end_col   > bounds->end_col)   dst->end_col   = bounds->end_col;
-  /* Ensure it doesn't end up negatively-sized */
+  /* Ensure it doesn't end up negatively-sized or past bounds */
+  if(dst->start_row > bounds->end_row)   dst->start_row = bounds->end_row;
+  if(dst->start_col > bounds->end_col)   dst->start_col = bounds->end_col;
   if(dst->end_row < dst->start_row) dst->end_row = dst->start_row;
   if(dst->end_col < dst->start_col) dst->end_col = dst->start_col;
 }

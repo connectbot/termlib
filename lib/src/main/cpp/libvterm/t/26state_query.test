@@ -61,3 +61,7 @@ PUSH "\e G"
 PUSH "\e[5n"
   output "\x{9b}0n"
 PUSH "\e F"
+
+!DECRQSS with high bytes does not trigger signed shift UB
+PUSH "\eP\$q \x{90}\e\\"
+  output "\eP0\$r\e\\"
