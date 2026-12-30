@@ -220,18 +220,28 @@ static void linefeed(VTermState *state)
 
 void vterm_state_place_image(VTermState *state, int rows, int cols, int reserve)
 {
+  if(rows <= 0 || cols <= 0 || state->rows <= 0 || state->cols <= 0)
+    return;
+
   VTermPos oldpos = state->pos;
   int left = state->pos.col;
+  if(left < 0)
+    left = 0;
+  else if(left >= state->cols)
+    left = state->cols - 1;
+
+  int max_span = state->cols - left;
+  int end_col = cols < max_span ? left + cols : state->cols;
+
   for(int row = 0; row < rows; row++) {
     if(row > 0)
       linefeed(state);
     if(reserve) {
-      VTermRect rect = {state->pos.row, state->pos.row + 1, left,
-        left + cols < state->cols ? left + cols : state->cols};
+      VTermRect rect = {state->pos.row, state->pos.row + 1, left, end_col};
       erase(state, rect, 0);
     }
   }
-  state->pos.col = left + cols < state->cols ? left + cols : state->cols - 1;
+  state->pos.col = cols < max_span ? left + cols : state->cols - 1;
   state->combine_valid = 0;
   updatecursor(state, &oldpos, 1);
 }
