@@ -611,6 +611,21 @@ static int scrollrect(VTermRect rect, int downward, int rightward, void *user)
 {
   VTermScreen *screen = user;
 
+  int height = rect.end_row - rect.start_row;
+  int width  = rect.end_col - rect.start_col;
+  if(height <= 0 || width <= 0)
+    return 1;
+
+  if(downward > height)
+    downward = height;
+  else if(downward < -height)
+    downward = -height;
+
+  if(rightward > width)
+    rightward = width;
+  else if(rightward < -width)
+    rightward = -width;
+
   if(screen->callbacks && screen->callbacks->scroll)
     screen->callbacks->scroll(rect, downward, rightward, screen->cbdata);
 
@@ -638,9 +653,22 @@ static int scrollrect(VTermRect rect, int downward, int rightward, void *user)
   }
   else if(rect_equal(&screen->pending_scrollrect, &rect) &&
      ((screen->pending_scroll_downward  == 0 && downward  == 0) ||
-      (screen->pending_scroll_rightward == 0 && rightward == 0))) {
+      (screen->pending_scroll_rightward == 0 && rightward == 0)) &&
+     !((screen->pending_scroll_downward >= height && downward < 0) ||
+       (screen->pending_scroll_downward <= -height && downward > 0) ||
+       (screen->pending_scroll_rightward >= width && rightward < 0) ||
+       (screen->pending_scroll_rightward <= -width && rightward > 0))) {
     screen->pending_scroll_downward  += downward;
+    if(screen->pending_scroll_downward > height)
+      screen->pending_scroll_downward = height;
+    else if(screen->pending_scroll_downward < -height)
+      screen->pending_scroll_downward = -height;
+
     screen->pending_scroll_rightward += rightward;
+    if(screen->pending_scroll_rightward > width)
+      screen->pending_scroll_rightward = width;
+    else if(screen->pending_scroll_rightward < -width)
+      screen->pending_scroll_rightward = -width;
   }
   else {
     vterm_screen_flush_damage(screen);
