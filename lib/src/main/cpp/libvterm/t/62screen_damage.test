@@ -185,3 +185,11 @@ RESIZE 3,10
   sb_pushline 80 =
 DAMAGEFLUSH
   damage 0..3,0..10
+
+!Repeated reverse index scrolling damage off screen does not emit out-of-bounds damage
+RESET
+  damage 0..3,0..10
+DAMAGEMERGE SCROLL
+PUSH "A\eM\eM\eM\eM\eM"
+DAMAGEFLUSH
+  damage 0..3,0..10
