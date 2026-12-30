@@ -29,6 +29,8 @@ set(CB_HARDENING_FLAGS
     -fstack-protector-strong
     -ftrivial-auto-var-init=zero
     -fvisibility=hidden
+    -ffunction-sections
+    -fdata-sections
 )
 
 if(CMAKE_C_COMPILER_ID MATCHES "Clang")
@@ -66,6 +68,7 @@ if(ANDROID)
     target_link_options(jni_cb_term PRIVATE
         "-Wl,-z,max-page-size=16384"
         "-Wl,-z,relro,-z,now"
+        "-Wl,--gc-sections"
     )
 
     target_link_libraries(jni_cb_term
@@ -76,6 +79,11 @@ if(ANDROID)
 else()
     find_package(JNI REQUIRED)
     target_include_directories(jni_cb_term PRIVATE ${JNI_INCLUDE_DIRS})
+    if(APPLE)
+        target_link_options(jni_cb_term PRIVATE "-Wl,-dead_strip")
+    elseif(UNIX)
+        target_link_options(jni_cb_term PRIVATE "-Wl,--gc-sections")
+    endif()
     target_link_libraries(jni_cb_term
         vterm
     )

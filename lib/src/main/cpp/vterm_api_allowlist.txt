@@ -1,0 +1,43 @@
+# Allowlist of external libvterm C symbols that Terminal.cpp is permitted to call.
+#
+# Enforced by fuzz/check_api_surface.py (and CI) against `nm -u Terminal.cpp.o`.
+# Adding a new libvterm API call to Terminal.cpp will fail the build/CI gate until:
+#   1. The symbol is added to this file, AND
+#   2. The fuzzing harnesses/corpora (and CBMC proofs where applicable) exercise it.
+#
+# Note: static inline helpers in vterm.h / compact-screen.h (e.g. vterm_color_rgb,
+# vterm_compact_meta) do not generate undefined external symbols.
+
+vterm_free
+vterm_get_prop_type
+vterm_input_write
+vterm_keyboard_end_paste
+vterm_keyboard_key
+vterm_keyboard_start_paste
+vterm_keyboard_unichar
+vterm_new
+vterm_obtain_screen
+vterm_obtain_state
+vterm_output_set_callback
+vterm_screen_enable_altscreen
+vterm_screen_enable_reflow
+vterm_screen_flush_damage
+vterm_screen_get_cell
+vterm_screen_pack_row
+vterm_screen_pack_scrollback
+vterm_screen_reset
+vterm_screen_set_callbacks
+vterm_screen_set_compact_scrollback_callback
+vterm_screen_set_damage_merge
+vterm_screen_set_default_colors
+vterm_set_size
+vterm_set_utf8
+vterm_state_get_cursorpos
+vterm_state_get_lineinfo
+vterm_state_get_palette_color
+vterm_state_place_image
+vterm_state_set_bold_highbright
+vterm_state_set_cursor_defaults
+vterm_state_set_palette_color
+vterm_state_set_selection_callbacks
+vterm_state_set_unrecognised_fallbacks
