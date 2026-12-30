@@ -1852,6 +1852,7 @@ internal fun TerminalWithAccessibility(
                                     pointingDown = false,
                                     lineMode = selectionManager.mode == SelectionMode.LINE,
                                     sameRow = sameRow,
+                                    color = foregroundColor,
                                 )
                             }
                             val endRow = endPosition.first - firstVisible
@@ -1864,6 +1865,7 @@ internal fun TerminalWithAccessibility(
                                     pointingDown = true,
                                     lineMode = selectionManager.mode == SelectionMode.LINE,
                                     sameRow = sameRow,
+                                    color = foregroundColor,
                                 )
                             }
                         }
@@ -2815,7 +2817,8 @@ private fun DrawScope.drawSelectionHandle(
     pointingDown: Boolean,
     lineMode: Boolean = false,
     sameRow: Boolean = false,
-    color: Color = Color.White,
+    // The text colour: it stands out from the background on a light theme as on a dark one.
+    color: Color,
 ) {
     if (lineMode) {
         val width = LINE_HANDLE_WIDTH.toPx()
