@@ -8,6 +8,7 @@ package org.connectbot.terminal
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -58,14 +60,34 @@ class TerminalImeLifecycleTest {
         throw AssertionError(message)
     }
 
+    private val imeAnimations = mutableSetOf<WindowInsetsAnimationCompat>()
+
     private fun settleLayout() {
         // Allow real popup/IME animations to complete (not Compose's virtual clock).
         SystemClock.sleep(500)
+        waitUntil("IME animation did not finish") { imeAnimations.isEmpty() }
         instrumentation.waitForIdleSync()
     }
 
     private fun setContent(content: @Composable () -> Unit) {
-        activity.setContentView(ComposeView(activity).apply { setContent(content) })
+        // Observe the real IME transition without replacing Compose's own insets callback.
+        val host = FrameLayout(activity)
+        ViewCompat.setWindowInsetsAnimationCallback(
+            host,
+            object : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+                override fun onPrepare(animation: WindowInsetsAnimationCompat) {
+                    if (animation.typeMask and WindowInsetsCompat.Type.ime() != 0) imeAnimations.add(animation)
+                }
+
+                override fun onProgress(insets: WindowInsetsCompat, runningAnimations: MutableList<WindowInsetsAnimationCompat>) = insets
+
+                override fun onEnd(animation: WindowInsetsAnimationCompat) {
+                    imeAnimations.remove(animation)
+                }
+            },
+        )
+        host.addView(ComposeView(activity).apply { setContent(content) })
+        activity.setContentView(host)
     }
 
     @Test
@@ -127,10 +149,10 @@ class TerminalImeLifecycleTest {
                 }
             }
         }
-        waitUntil("Keyboard did not open") { imeVisible() && controller != null }
+        waitUntil("Keyboard did not open") { imeVisible() && hasBeenVisible && controller != null }
         settleLayout()
         instrumentation.runOnMainSync { controller!!.startReview() }
-        waitUntil("Review did not hide keyboard") { !imeVisible() && !show.value }
+        waitUntil("Review did not hide keyboard") { controller!!.isReviewing && !imeVisible() && !show.value }
         settleLayout()
         instrumentation.runOnMainSync { controller!!.returnToInput() }
         waitUntil("Return to input did not override the recorded dismissal") { imeVisible() }
@@ -182,12 +204,14 @@ class TerminalImeLifecycleTest {
         waitUntil("Keyboard did not open on entry") { imeVisible() }
         settleLayout()
         terminal.commands.call { Unit }
+        // The terminal worker posts resize notifications to the main looper.
         val original = terminal.dimensions
-        sizes.clear()
         instrumentation.runOnMainSync {
+            sizes.clear()
             suspended.value = true
             menu.value = true
         }
+        waitUntil("Menu did not take window focus") { !activity.hasWindowFocus() }
         settleLayout()
         instrumentation.runOnMainSync { menu.value = false }
         waitUntil("Menu did not restore window focus and keyboard") { activity.hasWindowFocus() && imeVisible() }
@@ -195,6 +219,8 @@ class TerminalImeLifecycleTest {
         instrumentation.runOnMainSync { suspended.value = false }
         settleLayout()
         terminal.commands.call { Unit }
-        assertTrue("Temporary menu layouts must not reach the remote PTY (original=$original): $sizes", sizes.isEmpty())
+        instrumentation.runOnMainSync {
+            assertTrue("Temporary menu layouts must not reach the remote PTY (original=$original): $sizes", sizes.isEmpty())
+        }
     }
 }
