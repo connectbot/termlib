@@ -333,7 +333,8 @@ internal class KeyboardHandler(
         return true
     }
 
-    private fun flushComposition() {
+    internal fun flushComposition() {
+        if (!inputEnabled) return
         composeMode?.commit()?.let { sendText(0, it, false) }
     }
 

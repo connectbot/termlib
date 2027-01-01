@@ -431,6 +431,18 @@ class ImeInputViewTest {
     // === finishComposingText retains editable context ===
 
     @Test
+    fun testSpaceAfterFinishComposingTextFollowsWordOnWire() {
+        val capture = createComposeReplayCapture()
+        capture.ic.setComposingText("word", 1)
+        capture.ic.finishComposingText()
+        capture.ic.commitText(" ", 1)
+        drainMainLooper()
+
+        assertEquals("word ", capture.outputs.flatMap { it.toList() }.toByteArray().decodeToString())
+        assertEquals("", capture.composeMode.buffer)
+    }
+
+    @Test
     fun testFinishComposingTextRetainsEditableContext() {
         val ic = makeView().ic(composeMode = true)
         ic.setComposingText("partial", 1)
