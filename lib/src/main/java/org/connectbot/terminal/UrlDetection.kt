@@ -97,7 +97,6 @@ internal fun resolveTerminalLinks(
     return links.sortedWith(compareBy({ it.ranges.first().row }, { it.ranges.first().start }, { it.source != TerminalUrlSource.Osc8 }))
 }
 
-private const val VERTICAL_BORDER = "│┃║"
 private const val HORIZONTAL_BORDER = "-=─━═"
 private val QUERY_VALUE_START = Regex("""[?&][^?&#=]+=$""")
 private val SCHEMES = listOf("http://", "https://", "ftp://")
@@ -105,7 +104,7 @@ private val SCHEMES = listOf("http://", "https://", "ftp://")
 private fun CharSequence.hasScheme(): Boolean = SCHEMES.any { startsWith(it) }
 
 private class UrlRows(private val lines: List<TerminalLine>) {
-    private val borders = arrayOfNulls<List<Int>>(lines.size)
+    private val panes = TerminalPanes(lines)
     private val paneUrls = arrayOfNulls<List<Triple<Int, Int, String>>>(lines.size)
 
     fun appendLinks(
@@ -141,11 +140,11 @@ private class UrlRows(private val lines: List<TerminalLine>) {
 
         // Look for a scheme or hostname split before the row-local regex could match it.
         val next = lines[row + 1]
-        for (right in dividers(row) + line.cells.size) {
-            val paneEdge = right < line.cells.size || dividers(row).isNotEmpty()
+        for (right in panes.dividers(row) + line.cells.size) {
+            val paneEdge = right < line.cells.size || panes.dividers(row).isNotEmpty()
             if (!paneEdge && !line.softWrapped) continue
             if (right == 0 || right > next.cells.size) continue
-            val left = bounds(row, right - 1).first
+            val left = panes.bounds(row, right - 1).first
             var start = right
             while (start > left && line.columnText[start - 1].isUrlSafe()) start--
             if (start < right && starts.none { it in start until right }) starts.add(start)
@@ -169,7 +168,7 @@ private class UrlRows(private val lines: List<TerminalLine>) {
         var crossesOsc8 = false
         for (row in anchorRow until lines.size) {
             val text = lines[row].columnText
-            val bounds = bounds(row, start)
+            val bounds = panes.bounds(row, start)
             val end = urlRunEnd(text, start, bounds.last + 1)
             if (start == end) break
 
@@ -225,7 +224,7 @@ private class UrlRows(private val lines: List<TerminalLine>) {
         val next = lines.getOrNull(row + 1) ?: return null
         val line = lines[row]
         val hasPane = pane.first > 0 || pane.last < line.cells.size - 1
-        val nextBounds = bounds(row + 1, pane.first)
+        val nextBounds = panes.bounds(row + 1, pane.first)
         if (pane != nextBounds && (hasPane || nextBounds.first > 0 || nextBounds.last < next.cells.size - 1)) return null
 
         val text = line.columnText
@@ -260,7 +259,7 @@ private class UrlRows(private val lines: List<TerminalLine>) {
 
     private fun matches(row: Int): List<Triple<Int, Int, String>> {
         val line = lines[row]
-        val dividers = dividers(row)
+        val dividers = panes.dividers(row)
         if (dividers.isEmpty()) return line.autoDetectedUrls
         return paneUrls[row] ?: buildList {
             var left = 0
@@ -270,24 +269,6 @@ private class UrlRows(private val lines: List<TerminalLine>) {
             }
         }.also { paneUrls[row] = it }
     }
-
-    private fun bounds(row: Int, col: Int): IntRange {
-        val dividers = dividers(row)
-        val left = dividers.lastOrNull { it < col } ?: -1
-        val right = dividers.firstOrNull { it >= col } ?: lines[row].cells.size
-        return left + 1 until right
-    }
-
-    private fun dividers(row: Int): List<Int> = borders[row] ?: lines[row].columnText.indices.filter { col ->
-        val char = lines[row].columnText[col]
-        when {
-            char in VERTICAL_BORDER -> borderAt(row - 1, col, VERTICAL_BORDER) || borderAt(row + 1, col, VERTICAL_BORDER)
-            char == '|' -> (-2..0).any { offset -> (0..2).all { borderAt(row + offset + it, col, "|") } }
-            else -> false
-        }
-    }.also { borders[row] = it }
-
-    private fun borderAt(row: Int, col: Int, chars: String): Boolean = lines.getOrNull(row)?.columnText?.getOrNull(col)?.let { it in chars } == true
 }
 
 private fun markOccupied(ranges: List<TerminalLinkRange>, occupied: MutableMap<Int, MutableList<IntRange>>) {

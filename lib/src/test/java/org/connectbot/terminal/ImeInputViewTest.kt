@@ -359,6 +359,73 @@ class ImeInputViewTest {
     }
 
     @Test
+    fun testImeKeepsWordAtIndentedWrapUntilNextWordEchoes() {
+        val restarts = mutableListOf<View>()
+        val view = ImeInputView(context, keyboardHandler, onRestartInput = { restarts.add(it) })
+        val ic = view.ic(composeMode = true)
+        val terminal = TerminalEmulatorFactory.create(initialRows = 27, initialCols = 54) as TerminalEmulatorImpl
+        terminal.use {
+            fun redraw(input: String) {
+                terminal.writeInput(input.toByteArray())
+                terminal.processPendingUpdates()
+                val snapshot = terminal.snapshot.value
+                view.validateTerminalCursorContext(snapshot.textBeforeCursor(), snapshot = snapshot)
+            }
+
+            ic.commitText("aaaa", 1)
+            val prefix = "> " + "x".repeat(45) + " "
+            redraw("\u001b[24;1H${prefix}aaaa")
+            ic.commitText("a", 1)
+            redraw("\u001b[24;1H\u001b[K\u001b[23;1H${prefix}aaaaa\u001b[24;3H")
+            assertEquals("  ", terminal.snapshot.value.textBeforeCursor())
+            assertEquals("aaaaa", ic.getTextBeforeCursor(600, 0).toString())
+            ic.commitText(" ", 1)
+            redraw(" ")
+            assertEquals("aaaaa ", ic.getTextBeforeCursor(600, 0).toString())
+            ic.commitText("bbbb", 1)
+            redraw("bbbb")
+            assertEquals("aaaaa bbbb", ic.getTextBeforeCursor(600, 0).toString())
+            assertTrue(restarts.isEmpty())
+        }
+    }
+
+    @Test
+    fun testSwipeContextSurvivesRemoteWordReflow() {
+        val restarts = mutableListOf<View>()
+        val view = ImeInputView(context, keyboardHandler, onRestartInput = { restarts.add(it) })
+        val ic = view.ic(composeMode = true)
+        val terminal = TerminalEmulatorFactory.create(initialRows = 38, initialCols = 77) as TerminalEmulatorImpl
+        terminal.use {
+            fun redraw(input: String) {
+                terminal.writeInput(input.toByteArray())
+                terminal.processPendingUpdates()
+                val snapshot = terminal.snapshot.value
+                view.validateTerminalCursorContext(snapshot.textBeforeCursor(), snapshot = snapshot)
+            }
+
+            // A 77-column editor redraws the previous line one row up, then
+            // positions the cursor after the indented word without a soft wrap.
+            val prefix = "> " + "x".repeat(57) + " "
+            ic.commitText("aaaaaaaa", 1)
+            redraw("\u001b[35;1H${prefix}aaaaaaaa")
+            ic.commitText(" bbbbbbbbb", 1)
+            redraw("\u001b[34;1H${prefix}aaaaaaaa\u001b[35;1H\u001b[K\u001b[35;3Hbbbbbbbbb\u001b[35;12H")
+            assertEquals("  bbbbbbbbb", terminal.snapshot.value.textBeforeCursor())
+            assertTrue(restarts.isEmpty())
+            assertEquals("aaaaaaaa bbbbbbbbb", ic.getTextBeforeCursor(600, 0).toString())
+
+            ic.commitText(" cccc", 1)
+            redraw(" cccc")
+            assertEquals("aaaaaaaa bbbbbbbbb cccc", ic.getTextBeforeCursor(600, 0).toString())
+            assertTrue(restarts.isEmpty())
+
+            redraw("\u001b[34;1H\u001b[Kother text\u001b[35;17H")
+            assertEquals("", ic.getTextBeforeCursor(600, 0).toString())
+            assertEquals(1, restarts.size)
+        }
+    }
+
+    @Test
     fun testRewrapBeforeSpaceCannotRestartNewerInput() {
         val restarts = mutableListOf<View>()
         val view = ImeInputView(context, keyboardHandler, onRestartInput = { restarts.add(it) })

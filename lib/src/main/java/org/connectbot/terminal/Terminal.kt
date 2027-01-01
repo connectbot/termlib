@@ -668,7 +668,7 @@ internal fun TerminalWithAccessibility(
             val view = imeInputView ?: return@collectLatest
             val revision = view.committedContextRevision
             delay(IME_CONTEXT_SETTLE_DELAY_MS)
-            view.validateTerminalCursorContext(textBeforeCursor, revision)
+            view.validateTerminalCursorContext(textBeforeCursor, revision, screenState.snapshot)
         }
     }
 
@@ -3063,6 +3063,46 @@ internal fun TerminalSnapshot.textBeforeCursor(): String {
         for (row in firstRow until cursorRow) append(lines[row].text)
         append(cursorLine.cells.text(0, cursorCol.coerceIn(0, cursorLine.cells.size)))
     }
+}
+
+/**
+ * Editors can redraw wrapped input with cursor positioning instead of soft wraps.
+ * Match the entire committed suffix within the same pane, working backwards.
+ */
+internal fun TerminalSnapshot.matchesReflowedInput(context: String): Boolean {
+    if (cursorRow !in 1 until lines.size || context.isBlank()) return false
+    val panes = TerminalPanes(lines)
+    val pane = panes.bounds(cursorRow, cursorCol)
+    if (cursorCol !in pane) return false
+    var row = cursorRow
+    var line = lines[row].cells.text(pane.first, cursorCol)
+    var remaining = context
+    while (row > 0 && !lines[row - 1].softWrapped) {
+        row--
+        if (panes.bounds(row, pane.first) != pane) return false
+        val previous = lines[row].cells.text(pane.first, pane.last + 1)
+        val prefix = previous.trimEnd(' ')
+        if (prefix.isEmpty()) return false
+        val continuation = line.trimStart(' ')
+        if (!remaining.endsWith(continuation)) return false
+        remaining = remaining.dropLast(continuation.length)
+
+        if (continuation.isNotEmpty() && remaining.endsWith(' ')) {
+            // Word wrapping consumes the separator even when the word did not fit.
+            remaining = remaining.dropLast(1)
+        } else {
+            // Codex reserves one trailing cell and indents continuation rows by two.
+            // At a hard wrap the new row can still be empty, or split a word.
+            val spaces = remaining.length - remaining.trimEnd(' ').length
+            val indent = line.length - continuation.length - spaces
+            if (indent !in 0..2 || previous.length - prefix.length > 1) return false
+            remaining = remaining.dropLast(spaces)
+        }
+        if (remaining.isBlank()) return false
+        if (prefix.endsWith(remaining)) return true
+        line = prefix
+    }
+    return false
 }
 
 /**
