@@ -7,10 +7,12 @@ package org.connectbot.terminal
 
 import android.graphics.Bitmap
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Build
 import android.text.TextPaint
 import android.view.Choreographer
+import android.view.PixelCopy
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
@@ -18,9 +20,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -43,9 +43,6 @@ class TerminalRedrawTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private fun captureWindow(): Bitmap {
-        if (Build.VERSION.SDK_INT >= 26) return compose.onRoot().captureToImage().asAndroidBitmap()
-        // Compose's Window PixelCopy overload starts at API 26. UiAutomation can
-        // still capture the actual hardware-rendered window on our minimum API.
         compose.waitForIdle()
         val wasDrawingEnabled = HardwareRendererCompat.isDrawingEnabled()
         try {
@@ -53,14 +50,33 @@ class TerminalRedrawTest {
             HardwareRendererCompat.setDrawingEnabled(true)
             val frames = CountDownLatch(1)
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                compose.activity.window.decorView.invalidate()
-                val choreographer = Choreographer.getInstance()
-                choreographer.postFrameCallback {
-                    choreographer.postFrameCallback { frames.countDown() }
+                val decor = compose.activity.window.decorView
+                if (Build.VERSION.SDK_INT >= 29 && decor.isHardwareAccelerated) {
+                    decor.viewTreeObserver.registerFrameCommitCallback { frames.countDown() }
+                } else {
+                    val choreographer = Choreographer.getInstance()
+                    choreographer.postFrameCallback {
+                        choreographer.postFrameCallback { frames.countDown() }
+                    }
                 }
+                decor.invalidate()
             }
-            assertTrue("Window did not present a frame", frames.await(5, TimeUnit.SECONDS))
+            assertTrue("Window did not present a frame", frames.await(10, TimeUnit.SECONDS))
             val bounds = compose.onRoot().fetchSemanticsNode().boundsInWindow
+            if (Build.VERSION.SDK_INT >= 26) {
+                val window = compose.activity.window
+                val source = Rect(bounds.left.toInt(), bounds.top.toInt(), bounds.right.toInt(), bounds.bottom.toInt())
+                val bitmap = Bitmap.createBitmap(source.width(), source.height(), Bitmap.Config.ARGB_8888)
+                val copied = CountDownLatch(1)
+                var result = PixelCopy.ERROR_UNKNOWN
+                PixelCopy.request(window, source, bitmap, {
+                    result = it
+                    copied.countDown()
+                }, window.decorView.handler)
+                assertTrue("Window copy timed out", copied.await(10, TimeUnit.SECONDS))
+                assertTrue("PixelCopy failed: $result", result == PixelCopy.SUCCESS)
+                return bitmap
+            }
             val screen = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
             return Bitmap.createBitmap(screen, bounds.left.toInt(), bounds.top.toInt(), bounds.width.toInt(), bounds.height.toInt())
         } finally {

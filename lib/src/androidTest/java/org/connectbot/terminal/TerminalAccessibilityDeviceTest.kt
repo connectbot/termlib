@@ -436,7 +436,11 @@ class TerminalAccessibilityDeviceTest {
         val widget = View(instrumentation.targetContext)
         assertTrue(row.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS))
         node { it.isAccessibilityFocused && it == row }
-        // These spans came from a live node, before entering frozen review.
+        // Keep the live spans, but let the framework finish processing the
+        // switch to review before asking it to resolve their original IDs.
+        val reviewLabel = instrumentation.targetContext.getString(R.string.terminal_a11y_review)
+        node { it.className == "android.widget.ScrollView" && it.contentDescription == reviewLabel }
+        automation.waitForIdle(200, 5000)
         spans[1].onClick(widget)
         awaitOpened(opened, 1)
         spans[0].onClick(widget)
