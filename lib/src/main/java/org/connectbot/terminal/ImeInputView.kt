@@ -378,6 +378,14 @@ internal class ImeInputView(
             return result
         }
 
+        private fun isCommittedRegion(): Boolean {
+            if (composingText.isNotEmpty() || committedContext.isEmpty()) return false
+            if (!keyboardHandler.composeMode?.buffer.isNullOrEmpty() || keyboardHandler.hasTerminalShortcutModifiers()) return false
+            val buffer = editable ?: return false
+            val start = getComposingSpanStart(buffer)
+            return start >= 0 && getComposingSpanEnd(buffer) > start && committedContext.contentEquals(buffer)
+        }
+
         override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
             if (!fullEditor) return super.setComposingText(text, newCursorPosition)
 
@@ -414,7 +422,20 @@ internal class ImeInputView(
                 awaitingPostEnterCommitReplay = false
                 postEnterSubmittedText = null
             }
+            // Gboard can rewrite a committed region without a final commitText.
+            // Keep Android's span for follow-up edits, but update the terminal in place.
+            val rewrite = isCommittedRegion() && newText.none { it.isISOControl() }
             super.setComposingText(text, newCursorPosition)
+            if (rewrite) {
+                val revised = editable.toString()
+                if (revised != committedContext) {
+                    replaceCommittedContext(committedContext, revised)
+                    trimEditableContext()
+                    committedContext = editable.toString()
+                }
+                scheduleSelectionUpdate()
+                return true
+            }
             scheduleSelectionUpdate()
 
             if (newText == composingText) {
