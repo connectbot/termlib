@@ -75,6 +75,30 @@ class PipelineThreadingTest {
     }
 
     @Test
+    fun spaceDuringRemoteWordRewrapKeepsInputInOrder() {
+        val output = java.io.ByteArrayOutputStream()
+        val terminal = TerminalEmulatorFactory.create(
+            initialCols = 10,
+            initialRows = 3,
+            onKeyboardInput = { output.write(it) },
+        ) as TerminalEmulatorImpl
+        val keyboard = KeyboardHandler(QueuedTerminal(terminal))
+        try {
+            terminal.writeInput("> hello wo".toByteArray())
+            keyboard.onTextInput("rd".toByteArray())
+            terminal.writeInput("\u001b[1;9H\u001b[K\u001b[2;3H".toByteArray())
+            keyboard.onTextInput(" ".toByteArray())
+            terminal.writeInput("word".toByteArray())
+            keyboard.onTextInput("next".toByteArray())
+            terminal.commands.call { Unit }
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("rd next", output.toString("UTF-8"))
+        } finally {
+            terminal.close()
+        }
+    }
+
+    @Test
     fun keyboardImeAndChunkedPasteShareOneFifo() {
         val output = java.io.ByteArrayOutputStream()
         val terminal = TerminalEmulatorFactory.create(onKeyboardInput = { output.write(it) }) as TerminalEmulatorImpl

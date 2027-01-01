@@ -359,6 +359,21 @@ class ImeInputViewTest {
     }
 
     @Test
+    fun testRewrapBeforeSpaceCannotRestartNewerInput() {
+        val restarts = mutableListOf<View>()
+        val view = ImeInputView(context, keyboardHandler, onRestartInput = { restarts.add(it) })
+        val ic = view.ic(composeMode = true)
+        ic.commitText("hello word", 1)
+        val rewrapRevision = view.committedContextRevision
+
+        ic.commitText(" ", 1)
+        view.validateTerminalCursorContext("> ", rewrapRevision)
+
+        assertTrue(restarts.isEmpty())
+        assertEquals("hello word ", ic.getEditable()?.toString())
+    }
+
+    @Test
     fun testCursorContextClearsAfterConfirmedTextMovesElsewhere() {
         val view = makeView()
         val ic = view.ic(composeMode = true)
