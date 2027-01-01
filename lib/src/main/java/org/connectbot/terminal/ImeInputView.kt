@@ -265,9 +265,13 @@ internal class ImeInputView(
      * follows the text reported to the IME. Partial echoes are accepted until the complete
      * context has appeared, which accommodates slower remote sessions.
      */
-    internal fun validateTerminalCursorContext(textBeforeCursor: String, revision: Long = committedContextRevision) {
+    internal fun validateTerminalCursorContext(
+        textBeforeCursor: String,
+        revision: Long = committedContextRevision,
+        snapshot: TerminalSnapshot? = null,
+    ) {
         if (revision != committedContextRevision) return
-        activeConnection?.validateTerminalCursorContext(textBeforeCursor)
+        activeConnection?.validateTerminalCursorContext(textBeforeCursor, snapshot)
     }
 
     private fun restartInputSoon() {
@@ -748,9 +752,9 @@ internal class ImeInputView(
             }
         }
 
-        fun validateTerminalCursorContext(textBeforeCursor: String) {
+        fun validateTerminalCursorContext(textBeforeCursor: String, snapshot: TerminalSnapshot?) {
             if (committedContext.isEmpty()) return
-            if (textBeforeCursor.endsWith(committedContext)) {
+            if (textBeforeCursor.endsWith(committedContext) || snapshot?.matchesReflowedInput(committedContext) == true) {
                 committedContextConfirmed = true
                 return
             }
