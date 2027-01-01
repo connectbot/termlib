@@ -206,6 +206,85 @@ class ImeInputViewTest {
     }
 
     @Test
+    fun testGboardRewriteOfCommittedRegionUpdatesTerminalWithoutFinalCommit() {
+        val capture = createComposeReplayCapture()
+        val ic = capture.ic
+        val original = "a".repeat(11) + " " + "b".repeat(31) + " " + "c".repeat(17)
+        val revision = original.replaceFirstChar { it.uppercase() }.replace(" b", " B").replace(" c", " C")
+        ic.commitText(original, 1)
+        ic.beginBatchEdit()
+        ic.setComposingRegion(0, original.length)
+        ic.setComposingText(revision, 1)
+        ic.endBatchEdit()
+        drainMainLooper()
+
+        assertEquals(revision, effectiveText(capture.outputs))
+        assertEquals("", capture.composeMode.buffer)
+        assertEquals(revision, ic.getTextBeforeCursor(100, 0).toString())
+        val sent = capture.outputs.size
+        ic.commitText(revision, 1)
+        drainMainLooper()
+        assertEquals(sent, capture.outputs.size)
+    }
+
+    @Test
+    fun testJapaneseAiRewriteDeletesCommittedCharactersOnce() {
+        val capture = createComposeReplayCapture()
+        val ic = capture.ic
+        val kana = "あさごはんたべる"
+        val original = "$kana？"
+        val rewritten = "朝ご飯食べる？"
+        fun sent() = capture.outputs.flatMap { it.toList() }.toByteArray().decodeToString()
+
+        ic.setComposingText(kana, 1)
+        ic.commitText(kana, 1)
+        ic.setComposingText("？", 1)
+        ic.commitText("？", 1)
+        ic.beginBatchEdit()
+        ic.setComposingRegion(0, original.length)
+        drainMainLooper()
+        assertEquals(original, sent())
+
+        ic.setComposingText(rewritten, 1)
+        ic.endBatchEdit()
+        drainMainLooper()
+
+        assertEquals(original + "\u007f".repeat(9) + rewritten, sent())
+        assertEquals(rewritten, ic.getTextBeforeCursor(100, 0).toString())
+        assertEquals("", capture.composeMode.buffer)
+        assertTrue(capture.restartRequests.isEmpty())
+    }
+
+    @Test
+    fun testRepeatedRegionRewritePreservesSuffixAndResumesLocalComposition() {
+        val capture = createComposeReplayCapture()
+        val ic = capture.ic
+        ic.commitText("aa bb cc", 1)
+        ic.setComposingRegion(3, 5)
+        ic.setComposingText("ddd", 1)
+        ic.setComposingText("ee", 1)
+        ic.finishComposingText()
+        ic.setSelection(8, 8)
+        ic.setComposingText("ff", 1)
+        drainMainLooper()
+
+        assertEquals("aa ee cc", effectiveText(capture.outputs))
+        assertEquals("ff", capture.composeMode.buffer)
+    }
+
+    @Test
+    fun testProvisionalMultilineRewriteStaysLocal() {
+        val capture = createComposeReplayCapture()
+        capture.ic.commitText("aa", 1)
+        capture.ic.setComposingRegion(0, 2)
+        capture.ic.setComposingText("bb\ncc", 1)
+        drainMainLooper()
+
+        assertEquals("aa", capture.outputs.flatMap { it.toList() }.toByteArray().decodeToString())
+        assertEquals("bb\ncc", capture.composeMode.buffer)
+    }
+
+    @Test
     fun testSuggestionReplacesPreviouslyCommittedWord() {
         val (ic, outputs) = createKeyboardOutputCapture()
 
@@ -821,6 +900,30 @@ class ImeInputViewTest {
         }
         drainMainLooper()
         assertEquals("x", effectiveText(outputs))
+    }
+
+    @Test
+    fun testJapaneseConversionStaysLocalUntilCommit() {
+        val capture = createComposeReplayCapture()
+        val ic = capture.ic
+        fun sent() = capture.outputs.flatMap { it.toList() }.toByteArray().decodeToString()
+
+        ic.commitText("朝は", 1)
+        ic.setComposingText("あさごはん", 1)
+        drainMainLooper()
+        assertEquals("朝は", sent())
+        assertEquals("あさごはん", capture.composeMode.buffer)
+
+        ic.setComposingRegion(2, 7)
+        ic.setComposingText("朝ご飯", 1)
+        drainMainLooper()
+        assertEquals("朝は", sent())
+        assertEquals("朝ご飯", capture.composeMode.buffer)
+
+        ic.commitText("朝ご飯", 1)
+        drainMainLooper()
+        assertEquals("朝は朝ご飯", sent())
+        assertEquals("", capture.composeMode.buffer)
     }
 
     @Test
