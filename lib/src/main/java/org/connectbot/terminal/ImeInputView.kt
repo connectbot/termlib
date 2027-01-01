@@ -636,6 +636,9 @@ internal class ImeInputView(
         }
 
         private fun replaceCommittedContext(previous: String, current: String) {
+            // finishComposingText can leave the word local until the IME commits a
+            // separator. Send it before applying edits relative to that word.
+            if (composingText.isEmpty() && previous.isNotEmpty()) keyboardHandler.flushComposition()
             var commonPrefixLength = 0
             val limit = minOf(previous.length, current.length)
             while (commonPrefixLength < limit && previous[commonPrefixLength] == current[commonPrefixLength]) {
