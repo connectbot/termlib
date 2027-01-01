@@ -6,6 +6,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 <!-- Add user-facing changes here; use ## [version] headings when releasing. -->
 
+### Fixed
+- Keep the main screen's lines and cursor in place when the terminal is resized while a full-screen program uses the alternate screen
+- Return the cursor to the right line of the main screen after a full-screen program that saves the cursor itself, like nano when it scrolls
+
 ## [0.5.2][0.5.2]
 
 ### Fixed

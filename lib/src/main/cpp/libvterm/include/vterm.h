@@ -311,6 +311,7 @@ typedef struct {
 typedef struct {
   VTermPos pos;                /* current cursor position */
   VTermLineInfo *lineinfos[2]; /* [1] may be NULL */
+  VTermPos saved_pos;          /* saved cursor position; while the altscreen is active, where the primary cursor returns to */
 } VTermStateFields;
 
 typedef struct {
