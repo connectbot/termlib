@@ -208,6 +208,8 @@ internal class ImeInputView(
     var onPasteRequest: (() -> Unit)? = null
 
     private var activeConnection: TerminalInputConnection? = null
+    internal var committedContextRevision = 0L
+        private set
     private var shortcutInputMode: ImeShortcutInputMode = ImeShortcutInputMode.DISABLED
 
     /** Apply or clear the temporary editor mode used for terminal modifier shortcuts. */
@@ -263,7 +265,8 @@ internal class ImeInputView(
      * follows the text reported to the IME. Partial echoes are accepted until the complete
      * context has appeared, which accommodates slower remote sessions.
      */
-    internal fun validateTerminalCursorContext(textBeforeCursor: String) {
+    internal fun validateTerminalCursorContext(textBeforeCursor: String, revision: Long = committedContextRevision) {
+        if (revision != committedContextRevision) return
         activeConnection?.validateTerminalCursorContext(textBeforeCursor)
     }
 
@@ -296,6 +299,11 @@ internal class ImeInputView(
 
         private var composingText: String = ""
         private var committedContext: String = ""
+            set(value) {
+                field = value
+                committedContextRevision++
+                committedContextConfirmed = false
+            }
         private var committedContextConfirmed: Boolean = false
         private var awaitingPostEnterCommitReplay: Boolean = false
         private var postEnterSubmittedText: String? = null
@@ -450,7 +458,6 @@ internal class ImeInputView(
             composingText = ""
             trimEditableContext()
             committedContext = editable?.toString().orEmpty()
-            committedContextConfirmed = false
             scheduleSelectionUpdate()
             return true
         }
@@ -584,7 +591,6 @@ internal class ImeInputView(
                 applyCommittedEditableText(committedEdit)
                 trimEditableContext()
                 committedContext = editable?.toString().orEmpty()
-                committedContextConfirmed = false
                 scheduleSelectionUpdate()
             } else {
                 clearEditableContext()
@@ -625,7 +631,6 @@ internal class ImeInputView(
             applyCommittedEditableText(replacement)
             trimEditableContext()
             committedContext = editable?.toString().orEmpty()
-            committedContextConfirmed = false
             scheduleSelectionUpdate()
             return true
         }
@@ -709,7 +714,6 @@ internal class ImeInputView(
             editable?.clear()
             composingText = ""
             committedContext = ""
-            committedContextConfirmed = false
             onUpdateSelection(this@ImeInputView, 0, 0, -1, -1)
         }
 
@@ -764,7 +768,6 @@ internal class ImeInputView(
                     Selection.setSelection(buffer, buffer.length)
                 }
                 committedContext = ""
-                committedContextConfirmed = false
                 onUpdateSelection(
                     this@ImeInputView,
                     composingText.length,
@@ -818,7 +821,6 @@ internal class ImeInputView(
         fun resetComposition() {
             composingText = ""
             committedContext = ""
-            committedContextConfirmed = false
         }
     }
 

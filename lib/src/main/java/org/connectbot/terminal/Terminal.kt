@@ -665,8 +665,10 @@ internal fun TerminalWithAccessibility(
             val snapshot = screenState.snapshot
             Triple(snapshot.cursorRow, snapshot.cursorCol, snapshot.textBeforeCursor())
         }.collectLatest { (_, _, textBeforeCursor) ->
+            val view = imeInputView ?: return@collectLatest
+            val revision = view.committedContextRevision
             delay(IME_CONTEXT_SETTLE_DELAY_MS)
-            imeInputView?.validateTerminalCursorContext(textBeforeCursor)
+            view.validateTerminalCursorContext(textBeforeCursor, revision)
         }
     }
 
